@@ -1,0 +1,8 @@
+{
+  "name": "Landing Page SMK2",
+  "description": "Enterprise portal for managing revision, review, and sign-off workflow of 97 SMK2 electrical safety audit elements with Firebase and Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

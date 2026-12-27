@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Optional Firebase Storage Rules (if storing .pdf fallback binaries alongside Drive)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isPdf() {
+      return request.resource.contentType == 'application/pdf'
+        && request.resource.size < 25 * 1024 * 1024;
+    }
+
+    function userRole() {
+      return firestore.get(/databases/ai-studio-remixsmk2revisio-045c4432-5055-4672-bf63-d39c4816a2c6/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Element attachments: Admin writes, Admin/PJK2/PH read (enforced alongside Drive view-only permissions)
+    match /smk2/{elementId}/{fileName} {
+      allow read: if isSignedIn() && userRole() in ['ADMIN', 'PJK2', 'PLANT_HEAD'];
+      allow create: if isSignedIn() && userRole() == 'ADMIN' && isPdf();
+      allow update, delete: if false; // Never overwrite historical revisions
+    }
+  }
+}

@@ -1,0 +1,1805 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  Loader2,
+  LogOut,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { User } from 'firebase/auth';
+import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
+import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
+import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
+import briefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
+import {
+  ActivitySlide,
+  AdminUserEntry,
+  DEFAULT_ACTIVITIES,
+  DEFAULT_ACTIVITY_FALLBACK_MAP,
+  DEFAULT_SITE_CONFIG,
+  OWNER_ADMIN_EMAILS,
+  SITE_FIELD_LIMITS,
+  SiteConfig,
+} from '../types/site';
+import {
+  addAdminUser,
+  deleteActivitySlide,
+  fetchAllActivitiesForAdmin,
+  listAdminUsers,
+  removeAdminUser,
+  saveActivitySlide,
+  saveSiteConfig,
+  seedDefaultActivitiesToFirestore,
+  updateAdminUserStatus,
+  validateImageRefInput,
+  validatePortalUrlInput,
+} from '../services/siteConfigService';
+import { deleteSiteMedia, uploadSiteMedia } from '../services/mediaService';
+import { safeExternalUrl } from '../utils/safeUrl';
+import { ConfirmModal } from './ConfirmModal';
+import { ResolvedImage } from './ResolvedImage';
+
+type AdminTab = 'links' | 'media' | 'content' | 'admins';
+
+interface AdminPanelProps {
+  currentUser: User;
+  isOwner: boolean;
+  config: SiteConfig;
+  activities: ActivitySlide[];
+  onConfigSaved: (next: SiteConfig) => void;
+  onActivitiesChanged: (next: ActivitySlide[]) => void;
+  onBackToSite: () => void;
+  onSignOut: () => void;
+  pushToast: (title: string, message: string, severity: 'info' | 'warning' | 'success' | 'critical') => void;
+}
+
+function cloneConfig(src: SiteConfig): SiteConfig {
+  return {
+    ...src,
+    approvalPortal: { ...src.approvalPortal },
+    auditPortal: { ...src.auditPortal },
+    metrics: src.metrics.map((m) => ({ ...m })),
+  };
+}
+
+function formatUpdatedDate(date?: Date | null): string {
+  if (!date) return 'Belum pernah disimpan ke server';
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+interface ImageSlotEditorProps {
+  label: string;
+  helperText: string;
+  value: string;
+  fallbackSrc: string;
+  mediaSlotId: string;
+  onChange: (nextRef: string) => void;
+  pushToast: AdminPanelProps['pushToast'];
+}
+
+const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
+  label,
+  helperText,
+  value,
+  fallbackSrc,
+  mediaSlotId,
+  onChange,
+  pushToast,
+}) => {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const urlErr = useMemo(() => validateImageRefInput(value), [value]);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const { ref } = await uploadSiteMedia(mediaSlotId, file);
+      onChange(ref);
+      pushToast(
+        'Foto berhasil diunggah',
+        'Klik Simpan Perubahan untuk menerapkan foto ke halaman depan.',
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto.';
+      setError(msg);
+      pushToast('Gagal mengunggah foto', msg, 'critical');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+      <div className="aspect-[16/9] w-full bg-[#0B1426] overflow-hidden relative">
+        <ResolvedImage
+          imageRef={value}
+          fallbackSrc={fallbackSrc}
+          alt={label}
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      <div className="p-4 flex flex-col gap-3 flex-1">
+        <div>
+          <h3 className="text-sm font-bold text-[#0B1426]">{label}</h3>
+          <p className="mt-0.5 text-xs text-slate-500">{helperText}</p>
+        </div>
+
+        <input
+          type="text"
+          value={value}
+          maxLength={SITE_FIELD_LIMITS.imageUrl}
+          onChange={(e) => {
+            setError(null);
+            onChange(e.target.value);
+          }}
+          placeholder="https://... atau unggah foto"
+          className={`w-full h-9 px-3 text-xs font-mono bg-white border rounded-lg ${
+            urlErr ? 'border-red-400' : 'border-slate-300 focus:border-[#0B1426]'
+          }`}
+        />
+
+        {(error || urlErr) && <p className="text-xs text-[#C8102E]">{error || urlErr}</p>}
+
+        <div className="flex items-center gap-2 mt-auto pt-1">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => void handleFileChange(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          >
+            {uploading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <span>{uploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
+          </button>
+
+          {value && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Foto Bawaan
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const AdminPanel: React.FC<AdminPanelProps> = ({
+  currentUser,
+  isOwner,
+  config,
+  activities,
+  onConfigSaved,
+  onActivitiesChanged,
+  onBackToSite,
+  onSignOut,
+  pushToast,
+}) => {
+  const [activeTab, setActiveTab] = useState<AdminTab>('links');
+  const [draft, setDraft] = useState<SiteConfig>(() => cloneConfig(config));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+
+  // Activity gallery admin state
+  const [adminActivities, setAdminActivities] = useState<ActivitySlide[]>(activities);
+  const [activitiesSeeded, setActivitiesSeeded] = useState(false);
+  const [loadingActivities, setLoadingActivities] = useState(false);
+  const [seedingActivities, setSeedingActivities] = useState(false);
+  const [activityError, setActivityError] = useState<string | null>(null);
+
+  const [activityFormOpen, setActivityFormOpen] = useState(false);
+  const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
+  const [actTitle, setActTitle] = useState('');
+  const [actDateLabel, setActDateLabel] = useState('');
+  const [actDesc, setActDesc] = useState('');
+  const [actImageUrl, setActImageUrl] = useState('');
+  const [actOrder, setActOrder] = useState(1);
+  const [actActive, setActActive] = useState(true);
+  const [actUploading, setActUploading] = useState(false);
+  const [actSaving, setActSaving] = useState(false);
+  const actFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [deleteActTarget, setDeleteActTarget] = useState<ActivitySlide | null>(null);
+  const [deletingAct, setDeletingAct] = useState(false);
+
+  // Admin list management (Owner only)
+  const [adminUsers, setAdminUsers] = useState<AdminUserEntry[]>([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(false);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminName, setNewAdminName] = useState('');
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
+  const [addingAdmin, setAddingAdmin] = useState(false);
+  const [deleteAdminTarget, setDeleteAdminTarget] = useState<AdminUserEntry | null>(null);
+  const [deletingAdmin, setDeletingAdmin] = useState(false);
+
+  useEffect(() => {
+    setDraft(cloneConfig(config));
+  }, [config]);
+
+  useEffect(() => {
+    if (activeTab !== 'media') return;
+    let active = true;
+    setLoadingActivities(true);
+    setActivityError(null);
+    fetchAllActivitiesForAdmin()
+      .then((rows) => {
+        if (!active) return;
+        if (rows.length > 0) {
+          setAdminActivities(rows);
+          setActivitiesSeeded(true);
+        } else {
+          setAdminActivities(DEFAULT_ACTIVITIES.map((a) => ({ ...a })));
+          setActivitiesSeeded(false);
+        }
+      })
+      .catch(() => {
+        if (active) setActivityError('Gagal memuat daftar kegiatan dari server.');
+      })
+      .finally(() => {
+        if (active) setLoadingActivities(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!isOwner || activeTab !== 'admins') return;
+    let active = true;
+    setLoadingAdmins(true);
+    listAdminUsers()
+      .then((rows) => {
+        if (active) setAdminUsers(rows);
+      })
+      .catch(() => {
+        if (active) setAdminActionError('Gagal memuat daftar admin tambahan.');
+      })
+      .finally(() => {
+        if (active) setLoadingAdmins(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOwner, activeTab]);
+
+  const approvalUrlError = useMemo(
+    () => validatePortalUrlInput(draft.approvalPortal.url),
+    [draft.approvalPortal.url]
+  );
+  const auditUrlError = useMemo(
+    () => validatePortalUrlInput(draft.auditPortal.url),
+    [draft.auditPortal.url]
+  );
+  const heroImgError = useMemo(() => validateImageRefInput(draft.heroImageUrl), [draft.heroImageUrl]);
+  const approvalImgError = useMemo(
+    () => validateImageRefInput(draft.approvalImageUrl),
+    [draft.approvalImageUrl]
+  );
+  const auditImgError = useMemo(
+    () => validateImageRefInput(draft.auditImageUrl),
+    [draft.auditImageUrl]
+  );
+
+  const hasValidationError = Boolean(
+    approvalUrlError || auditUrlError || heroImgError || approvalImgError || auditImgError
+  );
+
+  const isDirty = useMemo(() => {
+    const pick = (c: SiteConfig) =>
+      JSON.stringify({
+        brandTitle: c.brandTitle,
+        companyName: c.companyName,
+        facilityLabel: c.facilityLabel,
+        heroKicker: c.heroKicker,
+        heroTitle: c.heroTitle,
+        heroSubtitle: c.heroSubtitle,
+        heroCtaLabel: c.heroCtaLabel,
+        heroCaption: c.heroCaption,
+        heroImageUrl: c.heroImageUrl,
+        approvalImageUrl: c.approvalImageUrl,
+        auditImageUrl: c.auditImageUrl,
+        activitiesSectionTitle: c.activitiesSectionTitle,
+        activitiesSectionSubtitle: c.activitiesSectionSubtitle,
+        announcementText: c.announcementText,
+        approvalPortal: c.approvalPortal,
+        auditPortal: c.auditPortal,
+        metrics: c.metrics,
+        governanceTitle: c.governanceTitle,
+        governanceBody: c.governanceBody,
+        contactEmail: c.contactEmail,
+        contactAddress: c.contactAddress,
+        footerNote: c.footerNote,
+      });
+    return pick(draft) !== pick(config);
+  }, [draft, config]);
+
+  const syncPublicActivities = (allRows: ActivitySlide[]) => {
+    const visible = allRows
+      .filter((item) => item.active)
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    onActivitiesChanged(visible);
+  };
+
+  const handleSave = async () => {
+    setSaveError(null);
+    if (approvalUrlError) {
+      setActiveTab('links');
+      setSaveError(`Approval Portal: ${approvalUrlError}`);
+      return;
+    }
+    if (auditUrlError) {
+      setActiveTab('links');
+      setSaveError(`Audit: ${auditUrlError}`);
+      return;
+    }
+    if (heroImgError || approvalImgError || auditImgError) {
+      setActiveTab('media');
+      setSaveError(heroImgError || approvalImgError || auditImgError);
+      return;
+    }
+    if (!draft.brandTitle.trim() || !draft.heroTitle.trim()) {
+      setActiveTab('content');
+      setSaveError('Nama Brand dan Judul Utama wajib diisi.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveSiteConfig(draft);
+      onConfigSaved(saved);
+      pushToast(
+        'Pengaturan tersimpan',
+        'Perubahan tautan, foto, dan konten website langsung aktif pada landing page.',
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
+      setSaveError(msg);
+      pushToast('Gagal menyimpan', 'Periksa kembali data yang dimasukkan lalu coba lagi.', 'critical');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetDefaults = () => {
+    setDraft(cloneConfig(DEFAULT_SITE_CONFIG));
+    setResetModalOpen(false);
+    setSaveError(null);
+    pushToast(
+      'Draf dikembalikan',
+      'Klik Simpan Perubahan untuk menerapkan konfigurasi awal ke website.',
+      'info'
+    );
+  };
+
+  // Activity slide helpers
+  const handleSeedDefaults = async () => {
+    setSeedingActivities(true);
+    setActivityError(null);
+    try {
+      const saved = await seedDefaultActivitiesToFirestore();
+      setAdminActivities(saved);
+      setActivitiesSeeded(true);
+      syncPublicActivities(saved);
+      pushToast('Galeri diaktifkan', '4 kegiatan bawaan siap diubah atau ditambah.', 'success');
+    } catch (err) {
+      setActivityError(err instanceof Error ? err.message : 'Gagal mengaktifkan galeri.');
+    } finally {
+      setSeedingActivities(false);
+    }
+  };
+
+  const openAddActivityForm = () => {
+    const nextOrder =
+      adminActivities.length > 0 ? Math.max(...adminActivities.map((a) => a.order)) + 1 : 1;
+    setEditingActivityId(null);
+    setActTitle('');
+    setActDateLabel('');
+    setActDesc('');
+    setActImageUrl('');
+    setActOrder(nextOrder);
+    setActActive(true);
+    setActivityError(null);
+    setActivityFormOpen(true);
+  };
+
+  const openEditActivityForm = (slide: ActivitySlide) => {
+    setEditingActivityId(slide.id);
+    setActTitle(slide.title);
+    setActDateLabel(slide.dateLabel);
+    setActDesc(slide.description);
+    setActImageUrl(slide.imageUrl);
+    setActOrder(slide.order);
+    setActActive(slide.active);
+    setActivityError(null);
+    setActivityFormOpen(true);
+  };
+
+  const handleActivityFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setActivityError(null);
+    setActUploading(true);
+    try {
+      const mediaId = editingActivityId
+        ? `act-${editingActivityId}`
+        : `act-${Date.now()}`;
+      const { ref } = await uploadSiteMedia(mediaId, file);
+      setActImageUrl(ref);
+      pushToast('Foto kegiatan diunggah', 'Klik Simpan Slide untuk menyimpannya.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto kegiatan.';
+      setActivityError(msg);
+      pushToast('Gagal mengunggah', msg, 'critical');
+    } finally {
+      setActUploading(false);
+    }
+  };
+
+  const handleSaveActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActivityError(null);
+    if (!actTitle.trim()) {
+      setActivityError('Judul kegiatan wajib diisi.');
+      return;
+    }
+    const imgErr = validateImageRefInput(actImageUrl);
+    if (imgErr) {
+      setActivityError(imgErr);
+      return;
+    }
+
+    setActSaving(true);
+    try {
+      // If user adds or edits before seeding defaults, seed defaults first so existing showcase slides are not lost
+      let baseList = adminActivities;
+      if (!activitiesSeeded) {
+        baseList = await seedDefaultActivitiesToFirestore();
+        setActivitiesSeeded(true);
+      }
+
+      const id = editingActivityId || `kegiatan-${Date.now()}`;
+      const saved = await saveActivitySlide({
+        id,
+        title: actTitle,
+        dateLabel: actDateLabel,
+        description: actDesc,
+        imageUrl: actImageUrl,
+        order: actOrder,
+        active: actActive,
+        isNew: !editingActivityId,
+      });
+
+      const nextList = [
+        ...baseList.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminActivities(nextList);
+      syncPublicActivities(nextList);
+      setActivityFormOpen(false);
+      pushToast(
+        editingActivityId ? 'Kegiatan diperbarui' : 'Kegiatan ditambahkan',
+        'Perubahan galeri langsung tampil pada landing page.',
+        'success'
+      );
+    } catch (err) {
+      setActivityError(err instanceof Error ? err.message : 'Gagal menyimpan kegiatan.');
+    } finally {
+      setActSaving(false);
+    }
+  };
+
+  const handleMoveActivity = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= adminActivities.length) return;
+    setActivityError(null);
+    try {
+      let current = [...adminActivities];
+      if (!activitiesSeeded) {
+        current = await seedDefaultActivitiesToFirestore();
+        setActivitiesSeeded(true);
+      }
+
+      const swapped = [...current];
+      const temp = swapped[index];
+      swapped[index] = swapped[targetIdx];
+      swapped[targetIdx] = temp;
+
+      const updated: ActivitySlide[] = [];
+      for (let i = 0; i < swapped.length; i += 1) {
+        const item = { ...swapped[i], order: i + 1 };
+        const saved = await saveActivitySlide(item);
+        updated.push(saved);
+      }
+      setAdminActivities(updated);
+      syncPublicActivities(updated);
+      pushToast('Urutan diperbarui', 'Urutan slide kegiatan telah disimpan.', 'info');
+    } catch (err) {
+      setActivityError(err instanceof Error ? err.message : 'Gagal mengubah urutan.');
+    }
+  };
+
+  const handleToggleActivityActive = async (slide: ActivitySlide) => {
+    setActivityError(null);
+    try {
+      let baseList = adminActivities;
+      if (!activitiesSeeded) {
+        baseList = await seedDefaultActivitiesToFirestore();
+        setActivitiesSeeded(true);
+      }
+      const saved = await saveActivitySlide({ ...slide, active: !slide.active });
+      const nextList = baseList
+        .map((item) => (item.id === saved.id ? saved : item))
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminActivities(nextList);
+      syncPublicActivities(nextList);
+      pushToast(
+        saved.active ? 'Slide ditampilkan' : 'Slide disembunyikan',
+        saved.title,
+        'info'
+      );
+    } catch (err) {
+      setActivityError(err instanceof Error ? err.message : 'Gagal memperbarui status slide.');
+    }
+  };
+
+  const handleConfirmDeleteActivity = async () => {
+    if (!deleteActTarget) return;
+    setDeletingAct(true);
+    setActivityError(null);
+    try {
+      if (activitiesSeeded) {
+        await deleteActivitySlide(deleteActTarget.id);
+        await deleteSiteMedia(deleteActTarget.imageUrl).catch(() => {});
+      }
+      const nextList = adminActivities.filter((item) => item.id !== deleteActTarget.id);
+      setAdminActivities(nextList);
+      syncPublicActivities(nextList);
+      setDeleteActTarget(null);
+      pushToast('Kegiatan dihapus', 'Slide telah dihapus dari galeri.', 'info');
+    } catch (err) {
+      setActivityError(err instanceof Error ? err.message : 'Gagal menghapus kegiatan.');
+    } finally {
+      setDeletingAct(false);
+    }
+  };
+
+  // Admin allowlist helpers
+  const handleAddAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminActionError(null);
+    setAddingAdmin(true);
+    try {
+      const created = await addAdminUser(newAdminEmail, newAdminName);
+      setAdminUsers((prev) =>
+        [...prev.filter((item) => item.id !== created.id), created].sort((a, b) =>
+          a.email.localeCompare(b.email)
+        )
+      );
+      setNewAdminEmail('');
+      setNewAdminName('');
+      pushToast('Admin ditambahkan', `${created.email} kini dapat mengelola landing page.`, 'success');
+    } catch (err) {
+      setAdminActionError(err instanceof Error ? err.message : 'Gagal menambahkan admin.');
+    } finally {
+      setAddingAdmin(false);
+    }
+  };
+
+  const handleToggleAdmin = async (entry: AdminUserEntry) => {
+    setAdminActionError(null);
+    try {
+      const nextActive = !entry.active;
+      await updateAdminUserStatus(entry, nextActive);
+      setAdminUsers((prev) =>
+        prev.map((item) => (item.id === entry.id ? { ...item, active: nextActive } : item))
+      );
+      pushToast(nextActive ? 'Admin diaktifkan' : 'Admin dinonaktifkan', entry.email, 'info');
+    } catch (err) {
+      setAdminActionError(err instanceof Error ? err.message : 'Gagal memperbarui status admin.');
+    }
+  };
+
+  const handleConfirmDeleteAdmin = async () => {
+    if (!deleteAdminTarget) return;
+    setDeletingAdmin(true);
+    setAdminActionError(null);
+    try {
+      await removeAdminUser(deleteAdminTarget.id);
+      setAdminUsers((prev) => prev.filter((item) => item.id !== deleteAdminTarget.id));
+      pushToast('Admin dihapus', `${deleteAdminTarget.email} dihapus dari daftar admin.`, 'info');
+      setDeleteAdminTarget(null);
+    } catch (err) {
+      setAdminActionError(err instanceof Error ? err.message : 'Gagal menghapus admin.');
+    } finally {
+      setDeletingAdmin(false);
+    }
+  };
+
+  const updateMetric = (index: number, field: 'value' | 'label', value: string) => {
+    setDraft((prev) => {
+      const nextMetrics = prev.metrics.map((m, i) => (i === index ? { ...m, [field]: value } : m));
+      return { ...prev, metrics: nextMetrics };
+    });
+  };
+
+  const renderPortalEditor = (
+    key: 'approvalPortal' | 'auditPortal',
+    indexLabel: string,
+    urlError: string | null
+  ) => {
+    const portal = draft[key];
+    const testHref = safeExternalUrl(portal.url);
+
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <p className="text-xs font-mono font-medium text-[#C8102E]">{indexLabel}</p>
+            <h2 className="mt-1 font-display text-lg font-bold text-[#0B1426]">
+              {portal.title || (key === 'approvalPortal' ? 'Approval Portal' : 'Audit')}
+            </h2>
+          </div>
+
+          <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={portal.enabled}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  [key]: { ...prev[key], enabled: e.target.checked },
+                }))
+              }
+              className="w-4 h-4 rounded border-slate-300 text-[#0B1426] focus:ring-[#C8102E]"
+            />
+            <span>Aktifkan menu di halaman utama</span>
+          </label>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+              Link Tujuan (URL)
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="url"
+                value={portal.url}
+                maxLength={SITE_FIELD_LIMITS.portalUrl}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    [key]: { ...prev[key], url: e.target.value },
+                  }))
+                }
+                placeholder="https://contoh-sistem.perusahaan.co.id"
+                className={`flex-1 h-10 px-3.5 text-sm font-mono bg-white border rounded-lg transition-colors ${
+                  urlError ? 'border-red-400 focus:border-red-500' : 'border-slate-300 focus:border-[#0B1426]'
+                }`}
+              />
+              {testHref ? (
+                <a
+                  href={testHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>Uji Link</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed whitespace-nowrap shrink-0"
+                >
+                  <span>Uji Link</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {urlError ? (
+              <p className="mt-1.5 text-xs text-[#C8102E]">{urlError}</p>
+            ) : (
+              <p className="mt-1.5 text-xs text-slate-500">
+                Gunakan URL lengkap diawali <span className="font-mono">https://</span> atau{' '}
+                <span className="font-mono">http://</span>.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+              Nama Menu / Judul Kartu
+            </label>
+            <input
+              type="text"
+              value={portal.title}
+              maxLength={SITE_FIELD_LIMITS.portalTitle}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  [key]: { ...prev[key], title: e.target.value },
+                }))
+              }
+              className="w-full h-10 px-3.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+              Teks Tombol
+            </label>
+            <input
+              type="text"
+              value={portal.buttonLabel}
+              maxLength={SITE_FIELD_LIMITS.portalButtonLabel}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  [key]: { ...prev[key], buttonLabel: e.target.value },
+                }))
+              }
+              className="w-full h-10 px-3.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426]"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+              Deskripsi Singkat
+            </label>
+            <textarea
+              rows={3}
+              value={portal.description}
+              maxLength={SITE_FIELD_LIMITS.portalDescription}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  [key]: { ...prev[key], description: e.target.value },
+                }))
+              }
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={portal.openInNewTab}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    [key]: { ...prev[key], openInNewTab: e.target.checked },
+                  }))
+                }
+                className="w-4 h-4 rounded border-slate-300 text-[#0B1426] focus:ring-[#C8102E]"
+              />
+              <span>Buka tautan di tab baru</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#0B1426]">
+      {/* Sticky Admin Header */}
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
+        <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <button
+              type="button"
+              onClick={onBackToSite}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#0B1426] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Lihat Website</span>
+            </button>
+            <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
+              /
+            </span>
+            <h1 className="font-display text-base sm:text-lg font-bold text-[#0B1426] truncate">
+              Panel Admin Landing Page
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden md:inline text-xs text-slate-500 font-mono truncate max-w-[200px]">
+              {currentUser.email}
+            </span>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-5 sm:px-8 py-8 sm:py-10">
+        {/* Top Meta & Save Action Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+          <div>
+            <p className="text-sm text-slate-600">
+              Terakhir diperbarui:{' '}
+              <span className="font-medium text-[#0B1426]">{formatUpdatedDate(config.updatedAt)}</span>
+              {config.updatedBy ? ` · ${config.updatedBy}` : ''}
+            </p>
+            {isDirty && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                Ada perubahan yang belum disimpan.
+              </p>
+            )}
+          </div>
+
+          {activeTab !== 'admins' && (
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Atur Ulang</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={saving || hasValidationError}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Tabs */}
+        <div
+          className="mt-6 flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit overflow-x-auto max-w-full"
+          role="tablist"
+          aria-label="Menu pengaturan admin"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'links'}
+            onClick={() => setActiveTab('links')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'links'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <Link2 className="w-4 h-4" />
+            <span>Tautan Portal</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'media'}
+            onClick={() => setActiveTab('media')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'media'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            <span>Foto &amp; Galeri</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'content'}
+            onClick={() => setActiveTab('content')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'content'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Konten Website</span>
+          </button>
+
+          {isOwner && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'admins'}
+              onClick={() => setActiveTab('admins')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'admins'
+                  ? 'bg-white text-[#0B1426] shadow-sm'
+                  : 'text-slate-600 hover:text-[#0B1426]'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Akses Admin</span>
+            </button>
+          )}
+        </div>
+
+        {/* Save Error Alert */}
+        {saveError && (
+          <div className="mt-6 flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+            <span>{saveError}</span>
+          </div>
+        )}
+
+        {/* TAB 1: Portal Links */}
+        {activeTab === 'links' && (
+          <div className="mt-6 space-y-6">
+            {renderPortalEditor('approvalPortal', '01 · Portal Pertama', approvalUrlError)}
+            {renderPortalEditor('auditPortal', '02 · Portal Kedua', auditUrlError)}
+          </div>
+        )}
+
+        {/* TAB 2: Front-Page Photos & Activity Gallery Slider */}
+        {activeTab === 'media' && (
+          <div className="mt-6 space-y-6">
+            {/* Front Page Photos */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                  Foto Halaman Depan
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Unggah foto langsung dari perangkat atau masukkan tautan URL gambar. Klik{' '}
+                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> di atas setelah mengganti foto.
+                </p>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-5">
+                <ImageSlotEditor
+                  label="Foto Utama (Hero)"
+                  helperText="Rekomendasi rasio 16:9 (landscape)."
+                  value={draft.heroImageUrl}
+                  fallbackSrc={heroPlantImg}
+                  mediaSlotId="hero-main"
+                  onChange={(nextRef) => setDraft((prev) => ({ ...prev, heroImageUrl: nextRef }))}
+                  pushToast={pushToast}
+                />
+                <ImageSlotEditor
+                  label="Foto Approval Portal"
+                  helperText="Rekomendasi rasio 4:3."
+                  value={draft.approvalImageUrl}
+                  fallbackSrc={approvalDeskImg}
+                  mediaSlotId="approval-card"
+                  onChange={(nextRef) => setDraft((prev) => ({ ...prev, approvalImageUrl: nextRef }))}
+                  pushToast={pushToast}
+                />
+                <ImageSlotEditor
+                  label="Foto Portal Audit"
+                  helperText="Rekomendasi rasio 4:3."
+                  value={draft.auditImageUrl}
+                  fallbackSrc={auditControlImg}
+                  mediaSlotId="audit-card"
+                  onChange={(nextRef) => setDraft((prev) => ({ ...prev, auditImageUrl: nextRef }))}
+                  pushToast={pushToast}
+                />
+              </div>
+            </div>
+
+            {/* Activity Section Heading */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
+                Judul Bagian Galeri Kegiatan
+              </h2>
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Bagian
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.activitiesSectionTitle}
+                    maxLength={SITE_FIELD_LIMITS.activitiesSectionTitle}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, activitiesSectionTitle: e.target.value }))
+                    }
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Subjudul / Keterangan Singkat
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draft.activitiesSectionSubtitle}
+                    maxLength={SITE_FIELD_LIMITS.activitiesSectionSubtitle}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, activitiesSectionSubtitle: e.target.value }))
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Activity Slides List */}
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Slide Foto Kegiatan
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Kelola foto kegiatan yang dapat digeser pada bagian Galeri Kegiatan di halaman depan.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {!activitiesSeeded && !loadingActivities && (
+                    <button
+                      type="button"
+                      disabled={seedingActivities}
+                      onClick={() => void handleSeedDefaults()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      {seedingActivities && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Simpan Contoh Awal</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openAddActivityForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Tambah Kegiatan</span>
+                  </button>
+                </div>
+              </div>
+
+              {activityError && (
+                <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{activityError}</span>
+                </div>
+              )}
+
+              {loadingActivities ? (
+                <div className="px-6 py-10 text-sm text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat daftar foto kegiatan...</span>
+                </div>
+              ) : adminActivities.length === 0 ? (
+                <div className="px-6 py-10 text-sm text-slate-500">
+                  Belum ada slide kegiatan. Klik <span className="font-semibold">Tambah Kegiatan</span> untuk menambahkan foto pertama.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {adminActivities.map((slide, idx) => (
+                    <div
+                      key={slide.id}
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
+                    >
+                      <div className="w-full sm:w-32 aspect-[16/9] rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                        <ResolvedImage
+                          imageRef={slide.imageUrl}
+                          fallbackSrc={
+                            slide.fallbackAsset ||
+                            DEFAULT_ACTIVITY_FALLBACK_MAP[slide.id] ||
+                            briefingImg
+                          }
+                          alt={slide.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="font-mono font-medium text-[#C8102E] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {slide.dateLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{slide.dateLabel}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span className={slide.active ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                            {slide.active ? 'Ditampilkan' : 'Disembunyikan'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-bold text-[#0B1426] truncate">
+                          {slide.title}
+                        </p>
+                        {slide.description && (
+                          <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
+                            {slide.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleMoveActivity(idx, -1)}
+                          aria-label="Pindah ke atas"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === adminActivities.length - 1}
+                          onClick={() => void handleMoveActivity(idx, 1)}
+                          aria-label="Pindah ke bawah"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleActivityActive(slide)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {slide.active ? 'Sembunyikan' : 'Tampilkan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditActivityForm(slide)}
+                          aria-label={`Edit ${slide.title}`}
+                          className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteActTarget(slide)}
+                          aria-label={`Hapus ${slide.title}`}
+                          className="p-2 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: Website Content */}
+        {activeTab === 'content' && (
+          <div className="mt-6 space-y-6">
+            {/* Identity & Hero Section */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
+                Identitas &amp; Bagian Utama (Hero)
+              </h2>
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Nama Brand Header
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.brandTitle}
+                    maxLength={SITE_FIELD_LIMITS.brandTitle}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, brandTitle: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Nama Perusahaan
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.companyName}
+                    maxLength={SITE_FIELD_LIMITS.companyName}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, companyName: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Label Unit / Kapasitas
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.facilityLabel}
+                    maxLength={SITE_FIELD_LIMITS.facilityLabel}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, facilityLabel: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Label Kecil Di Atas Judul
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.heroKicker}
+                    maxLength={SITE_FIELD_LIMITS.heroKicker}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroKicker: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Utama (Headline)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.heroTitle}
+                    maxLength={SITE_FIELD_LIMITS.heroTitle}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroTitle: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Subjudul / Deskripsi Pembuka
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={draft.heroSubtitle}
+                    maxLength={SITE_FIELD_LIMITS.heroSubtitle}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroSubtitle: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Teks Tombol Utama
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.heroCtaLabel}
+                    maxLength={SITE_FIELD_LIMITS.heroCtaLabel}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroCtaLabel: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Keterangan Foto Utama
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.heroCaption}
+                    maxLength={SITE_FIELD_LIMITS.heroCaption}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroCaption: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Pengumuman Atas (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.announcementText}
+                    maxLength={SITE_FIELD_LIMITS.announcementText}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, announcementText: e.target.value }))
+                    }
+                    placeholder="Kosongkan bila tidak ada pengumuman."
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Key Facts / Metrics */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
+                Ringkasan Profil (4 Angka Utama)
+              </h2>
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                {draft.metrics.map((metric, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  >
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Nilai {idx + 1}
+                      </label>
+                      <input
+                        type="text"
+                        value={metric.value}
+                        maxLength={SITE_FIELD_LIMITS.metricValue}
+                        onChange={(e) => updateMetric(idx, 'value', e.target.value)}
+                        className="w-full h-9 px-3 text-sm font-mono bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Keterangan {idx + 1}
+                      </label>
+                      <input
+                        type="text"
+                        value={metric.label}
+                        maxLength={SITE_FIELD_LIMITS.metricLabel}
+                        onChange={(e) => updateMetric(idx, 'label', e.target.value)}
+                        className="w-full h-9 px-3 text-sm bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Governance & Footer Contact */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
+                Tata Kelola, Kontak &amp; Footer
+              </h2>
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Bagian Profil
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.governanceTitle}
+                    maxLength={SITE_FIELD_LIMITS.governanceTitle}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, governanceTitle: e.target.value }))
+                    }
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Deskripsi Tata Kelola
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={draft.governanceBody}
+                    maxLength={SITE_FIELD_LIMITS.governanceBody}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, governanceBody: e.target.value }))
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg resize-y"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Email Kontak Publik
+                  </label>
+                  <input
+                    type="email"
+                    value={draft.contactEmail}
+                    maxLength={SITE_FIELD_LIMITS.contactEmail}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, contactEmail: e.target.value }))
+                    }
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Alamat / Lokasi Unit
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.contactAddress}
+                    maxLength={SITE_FIELD_LIMITS.contactAddress}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, contactAddress: e.target.value }))
+                    }
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Teks Hak Cipta Footer
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.footerNote}
+                    maxLength={SITE_FIELD_LIMITS.footerNote}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, footerNote: e.target.value }))}
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: Admin Access (Owner Only) */}
+        {activeTab === 'admins' && isOwner && (
+          <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                Tambah Admin Tambahan
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Akun Google yang ditambahkan dapat masuk ke Panel Admin untuk memperbarui tautan Approval Portal, Audit, foto, dan konten halaman utama.
+              </p>
+
+              {adminActionError && (
+                <div className="mt-4 flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{adminActionError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleAddAdmin} className="mt-5 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={newAdminName}
+                  onChange={(e) => setNewAdminName(e.target.value)}
+                  placeholder="Nama lengkap"
+                  className="sm:col-span-4 h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                />
+                <input
+                  type="email"
+                  required
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="alamat.email@gmail.com"
+                  className="sm:col-span-5 h-10 px-3.5 text-sm border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="submit"
+                  disabled={addingAdmin}
+                  className="sm:col-span-3 inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                >
+                  {addingAdmin ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                  <span>Tambah Admin</span>
+                </button>
+              </form>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100">
+                <h2 className="font-display text-base font-bold text-[#0B1426]">
+                  Daftar Pengelola Website
+                </h2>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {OWNER_ADMIN_EMAILS.map((email) => (
+                  <div
+                    key={email}
+                    className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#0B1426] font-mono">{email}</p>
+                      <p className="text-xs text-slate-500">Admin Utama · Dilindungi sistem</p>
+                    </div>
+                    <span className="text-xs font-medium text-emerald-700">Aktif</span>
+                  </div>
+                ))}
+
+                {loadingAdmins && (
+                  <div className="px-6 py-6 text-sm text-slate-500 flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Memuat daftar admin tambahan...</span>
+                  </div>
+                )}
+
+                {!loadingAdmins && adminUsers.length === 0 && (
+                  <div className="px-6 py-6 text-sm text-slate-500">
+                    Belum ada admin tambahan.
+                  </div>
+                )}
+
+                {!loadingAdmins &&
+                  adminUsers.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#0B1426]">{entry.name}</p>
+                        <p className="text-xs text-slate-500 font-mono">
+                          {entry.email} · {entry.active ? 'Aktif' : 'Nonaktif'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAdmin(entry)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          {entry.active ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteAdminTarget(entry)}
+                          className="p-1.5 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 transition-colors cursor-pointer"
+                          aria-label={`Hapus ${entry.email}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Activity Slide Add/Edit Modal */}
+      {activityFormOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="activity-modal-title"
+        >
+          <form
+            onSubmit={handleSaveActivity}
+            className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-lg max-h-[92vh] overflow-y-auto animate-fade-slide"
+          >
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <h3 id="activity-modal-title" className="font-display text-lg font-bold text-[#0B1426]">
+                {editingActivityId ? 'Edit Foto Kegiatan' : 'Tambah Foto Kegiatan'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActivityFormOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup form"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Preview & Upload */}
+              <div>
+                <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#0B1426] border border-slate-200">
+                  <ResolvedImage
+                    imageRef={actImageUrl}
+                    fallbackSrc={
+                      (editingActivityId && DEFAULT_ACTIVITY_FALLBACK_MAP[editingActivityId]) ||
+                      briefingImg
+                    }
+                    alt={actTitle || 'Pratinjau foto kegiatan'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    ref={actFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleActivityFileUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={actUploading}
+                    onClick={() => actFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {actUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{actUploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
+                  </button>
+                  <input
+                    type="text"
+                    value={actImageUrl}
+                    maxLength={SITE_FIELD_LIMITS.imageUrl}
+                    onChange={(e) => setActImageUrl(e.target.value)}
+                    placeholder="atau tempel URL foto https://..."
+                    className="flex-1 h-10 px-3 text-xs font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Kegiatan
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={actTitle}
+                    maxLength={SITE_FIELD_LIMITS.activityTitle}
+                    onChange={(e) => setActTitle(e.target.value)}
+                    placeholder="Contoh: Inspeksi Tahunan Trafo Utama"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Urutan Slide
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={actOrder}
+                    onChange={(e) => setActOrder(Number(e.target.value) || 0)}
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Tanggal / Label Kegiatan
+                </label>
+                <input
+                  type="text"
+                  value={actDateLabel}
+                  maxLength={SITE_FIELD_LIMITS.activityDateLabel}
+                  onChange={(e) => setActDateLabel(e.target.value)}
+                  placeholder="Contoh: Desember 2026"
+                  className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Deskripsi Singkat
+                </label>
+                <textarea
+                  rows={3}
+                  value={actDesc}
+                  maxLength={SITE_FIELD_LIMITS.activityDescription}
+                  onChange={(e) => setActDesc(e.target.value)}
+                  placeholder="Tuliskan ringkasan singkat kegiatan yang dilaksanakan..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={actActive}
+                  onChange={(e) => setActActive(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                />
+                <span>Tampilkan pada slider halaman depan</span>
+              </label>
+
+              {activityError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{activityError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setActivityFormOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={actSaving || actUploading}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {actSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{actSaving ? 'Menyimpan...' : 'Simpan Slide'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={resetModalOpen}
+        title="Kembalikan pengaturan awal?"
+        description="Formulir akan diisi ulang dengan teks bawaan perusahaan, foto bawaan, dan tautan kosong. Perubahan baru aktif setelah Anda menekan Simpan Perubahan."
+        confirmLabel="Kembalikan Draf"
+        tone="warning"
+        onConfirm={handleResetDefaults}
+        onCancel={() => setResetModalOpen(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteActTarget)}
+        title="Hapus foto kegiatan?"
+        description={
+          deleteActTarget
+            ? `Slide "${deleteActTarget.title}" akan dihapus dari Galeri Kegiatan.`
+            : ''
+        }
+        confirmLabel="Hapus Slide"
+        tone="danger"
+        loading={deletingAct}
+        onConfirm={() => void handleConfirmDeleteActivity()}
+        onCancel={() => setDeleteActTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteAdminTarget)}
+        title="Hapus akses admin?"
+        description={
+          deleteAdminTarget
+            ? `Akun ${deleteAdminTarget.email} tidak lagi dapat membuka Panel Admin.`
+            : ''
+        }
+        confirmLabel="Hapus Admin"
+        tone="danger"
+        loading={deletingAdmin}
+        onConfirm={() => void handleConfirmDeleteAdmin()}
+        onCancel={() => setDeleteAdminTarget(null)}
+      />
+    </div>
+  );
+};

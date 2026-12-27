@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny — blocks all removed legacy collections)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Helper Primitives
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMediaId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(key) {
+      return key is string && key.size() == 64 && key.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerAdmin() {
+      return isVerified()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in ['smk2.slk@gmail.com', 'miqbalsyachjaya@gmail.com'];
+    }
+
+    function currentEmailKey() {
+      return isVerified() && ('email' in request.auth.token) && request.auth.token.email is string
+        ? hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower()
+        : '';
+    }
+
+    function adminUserDocPath(key) {
+      return /databases/$(database)/documents/adminUsers/$(key);
+    }
+
+    function isAdmin() {
+      return isOwnerAdmin() || (
+        isVerified()
+        && currentEmailKey() != ''
+        && exists(adminUserDocPath(currentEmailKey()))
+        && get(adminUserDocPath(currentEmailKey())).data.active == true
+      );
+    }
+
+    function isSafeWebUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val.size() == 0 || val.matches('^https?://[^\\s]+$'));
+    }
+
+    function isSafeImageRef(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (
+          val.size() == 0
+          || val.matches('^https?://[^\\s]+$')
+          || val.matches('^media:[a-zA-Z0-9_\\-]{1,80}$')
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidPortalLink(item) {
+      return item is map
+        && item.keys().hasAll(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && item.keys().hasOnly(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 80
+        && item.description is string && item.description.size() <= 320
+        && isSafeWebUrl(item.url, 600)
+        && item.buttonLabel is string && item.buttonLabel.size() >= 1 && item.buttonLabel.size() <= 48
+        && item.openInNewTab is bool
+        && item.enabled is bool;
+    }
+
+    function isValidMetricItem(item) {
+      return item is map
+        && item.keys().hasAll(['value', 'label'])
+        && item.keys().hasOnly(['value', 'label'])
+        && item.value is string && item.value.size() <= 24
+        && item.label is string && item.label.size() <= 60;
+    }
+
+    function isValidMetricsList(metrics) {
+      return metrics is list
+        && metrics.size() <= 4
+        && (metrics.size() < 1 || isValidMetricItem(metrics[0]))
+        && (metrics.size() < 2 || isValidMetricItem(metrics[1]))
+        && (metrics.size() < 3 || isValidMetricItem(metrics[2]))
+        && (metrics.size() < 4 || isValidMetricItem(metrics[3]));
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'brandTitle', 'companyName', 'facilityLabel',
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
+          'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
+          'activitiesSectionTitle', 'activitiesSectionSubtitle',
+          'announcementText', 'approvalPortal', 'auditPortal',
+          'metrics', 'governanceTitle', 'governanceBody',
+          'contactEmail', 'contactAddress', 'footerNote',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'brandTitle', 'companyName', 'facilityLabel',
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
+          'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
+          'activitiesSectionTitle', 'activitiesSectionSubtitle',
+          'announcementText', 'approvalPortal', 'auditPortal',
+          'metrics', 'governanceTitle', 'governanceBody',
+          'contactEmail', 'contactAddress', 'footerNote',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.brandTitle is string && data.brandTitle.size() >= 1 && data.brandTitle.size() <= 60
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.facilityLabel is string && data.facilityLabel.size() <= 100
+        && data.heroKicker is string && data.heroKicker.size() <= 100
+        && data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 400
+        && data.heroCtaLabel is string && data.heroCtaLabel.size() >= 1 && data.heroCtaLabel.size() <= 48
+        && data.heroCaption is string && data.heroCaption.size() <= 160
+        && isSafeImageRef(data.heroImageUrl, 600)
+        && isSafeImageRef(data.approvalImageUrl, 600)
+        && isSafeImageRef(data.auditImageUrl, 600)
+        && data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100
+        && data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240
+        && data.announcementText is string && data.announcementText.size() <= 240
+        && isValidPortalLink(data.approvalPortal)
+        && isValidPortalLink(data.auditPortal)
+        && isValidMetricsList(data.metrics)
+        && data.governanceTitle is string && data.governanceTitle.size() <= 120
+        && data.governanceBody is string && data.governanceBody.size() <= 500
+        && data.contactEmail is string && data.contactEmail.size() <= 160
+        && data.contactAddress is string && data.contactAddress.size() <= 240
+        && data.footerNote is string && data.footerNote.size() <= 200
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSiteActivity(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'dateLabel', 'description', 'imageUrl',
+          'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'dateLabel', 'description', 'imageUrl',
+          'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.dateLabel is string && data.dateLabel.size() <= 60
+        && data.description is string && data.description.size() <= 320
+        && isSafeImageRef(data.imageUrl, 600)
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSiteMedia(data) {
+      return data.keys().hasAll(['id', 'contentType', 'dataUrl', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['id', 'contentType', 'dataUrl', 'updatedAt', 'updatedBy'])
+        && isValidMediaId(data.id)
+        && data.contentType in ['image/jpeg', 'image/webp', 'image/png']
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 32
+        && data.dataUrl.size() <= 500000
+        && data.dataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll([
+          'id', 'email', 'name', 'active',
+          'addedByUid', 'addedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'email', 'name', 'active',
+          'addedByUid', 'addedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidEmailKey(data.id)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 200
+        && data.email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$')
+        && data.id == hashing.sha256(data.email.lower().toUtf8()).toHexString().lower()
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.active is bool
+        && isValidId(data.addedByUid)
+        && data.addedByName is string && data.addedByName.size() >= 1 && data.addedByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /siteConfig/{docId} — Public Corporate Landing Page Config
+    // ------------------------------------------------------------------
+    match /siteConfig/{docId} {
+      allow get: if isValidId(docId) && docId == 'landing';
+      allow list: if false;
+
+      allow create, update: if isValidId(docId)
+        && docId == 'landing'
+        && isVerified()
+        && isValidSiteConfig(incoming())
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /siteActivities/{activityId} — Activity Gallery Slides
+    // ------------------------------------------------------------------
+    match /siteActivities/{activityId} {
+      allow get: if isValidId(activityId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(activityId)
+        && isVerified()
+        && isValidSiteActivity(incoming())
+        && incoming().id == activityId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(activityId)
+        && isVerified()
+        && isValidSiteActivity(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(activityId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /siteMedia/{mediaId} — Compressed Uploaded Photos
+    // ------------------------------------------------------------------
+    match /siteMedia/{mediaId} {
+      allow get: if isValidMediaId(mediaId);
+      allow list: if false;
+
+      allow create, update: if isValidMediaId(mediaId)
+        && isVerified()
+        && isValidSiteMedia(incoming())
+        && incoming().id == mediaId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidMediaId(mediaId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /adminUsers/{emailKey} — Authorized Landing Page Admins
+    // ------------------------------------------------------------------
+    match /adminUsers/{emailKey} {
+      allow get: if isValidEmailKey(emailKey)
+        && isVerified()
+        && (isOwnerAdmin() || emailKey == currentEmailKey());
+
+      allow list: if isOwnerAdmin() && existing().email > '';
+
+      allow create: if isValidEmailKey(emailKey)
+        && isVerified()
+        && isValidAdminUser(incoming())
+        && isOwnerAdmin()
+        && incoming().id == emailKey
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidEmailKey(emailKey)
+        && isVerified()
+        && isValidAdminUser(incoming())
+        && isOwnerAdmin()
+        && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'active', 'updatedAt']);
+
+      allow delete: if isValidEmailKey(emailKey) && isOwnerAdmin();
+    }
+  }
+}

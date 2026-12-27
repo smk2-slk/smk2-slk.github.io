@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "PortalLinkItem": {
+      "title": "PortalLinkItem",
+      "description": "Configuration for a primary portal shortcut card on the corporate landing page (Approval Portal or Audit).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 320 },
+        "url": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
+        "buttonLabel": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "openInNewTab": { "type": "boolean" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["title", "description", "url", "buttonLabel", "openInNewTab", "enabled"]
+    },
+    "SiteMetric": {
+      "title": "SiteMetric",
+      "description": "Single corporate fact displayed in the profile summary strip.",
+      "type": "object",
+      "properties": {
+        "value": { "type": "string", "maxLength": 24 },
+        "label": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["value", "label"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public corporate landing page configuration managed exclusively from the Admin Panel (doc ID: landing).",
+      "type": "object",
+      "properties": {
+        "brandTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "facilityLabel": { "type": "string", "maxLength": 100 },
+        "heroKicker": { "type": "string", "maxLength": 100 },
+        "heroTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "heroCtaLabel": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "heroCaption": { "type": "string", "maxLength": 160 },
+        "heroImageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "approvalImageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "auditImageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "activitiesSectionTitle": { "type": "string", "maxLength": 100 },
+        "activitiesSectionSubtitle": { "type": "string", "maxLength": 240 },
+        "announcementText": { "type": "string", "maxLength": 240 },
+        "approvalPortal": { "$ref": "#/entities/PortalLinkItem" },
+        "auditPortal": { "$ref": "#/entities/PortalLinkItem" },
+        "metrics": { "type": "array" },
+        "governanceTitle": { "type": "string", "maxLength": 120 },
+        "governanceBody": { "type": "string", "maxLength": 500 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactAddress": { "type": "string", "maxLength": 240 },
+        "footerNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": [
+        "brandTitle",
+        "companyName",
+        "facilityLabel",
+        "heroKicker",
+        "heroTitle",
+        "heroSubtitle",
+        "heroCtaLabel",
+        "heroCaption",
+        "heroImageUrl",
+        "approvalImageUrl",
+        "auditImageUrl",
+        "activitiesSectionTitle",
+        "activitiesSectionSubtitle",
+        "announcementText",
+        "approvalPortal",
+        "auditPortal",
+        "metrics",
+        "governanceTitle",
+        "governanceBody",
+        "contactEmail",
+        "contactAddress",
+        "footerNote",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "SiteActivity": {
+      "title": "SiteActivity",
+      "description": "Activity documentation slide shown in the landing page carousel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dateLabel": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 320 },
+        "imageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "title", "dateLabel", "description", "imageUrl", "order", "active", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "SiteMedia": {
+      "title": "SiteMedia",
+      "description": "Compressed image asset uploaded via the Admin Panel for the landing page photos or activity slider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentType": { "type": "string", "enum": ["image/jpeg", "image/webp", "image/png"] },
+        "dataUrl": { "type": "string", "maxLength": 500000, "pattern": "^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "contentType", "dataUrl", "updatedAt", "updatedBy"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Google account email allowed to manage the landing page via the Admin Panel. Document ID is lowercase SHA-256 hex digest of the normalized email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "addedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "name", "active", "addedByUid", "addedByName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Singleton public landing page configuration (doc ID: landing) containing Approval Portal and Audit links, corporate copy, and photo references."
+    },
+    "/siteActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/SiteActivity" },
+      "description": "Ordered activity documentation slides displayed on the public landing page gallery carousel."
+    },
+    "/siteMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/SiteMedia" },
+      "description": "Compressed uploaded images referenced by siteConfig/landing or siteActivities via media:<id>."
+    },
+    "/adminUsers/{emailKey}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Allowlisted Google accounts permitted to sign in to the Admin Panel and edit landing page settings."
+    }
+  }
+}

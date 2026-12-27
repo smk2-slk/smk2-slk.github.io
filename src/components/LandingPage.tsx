@@ -1,0 +1,537 @@
+import React, { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Building2,
+  ClipboardCheck,
+  FileCheck2,
+  Mail,
+  MapPin,
+  Menu,
+  X,
+} from 'lucide-react';
+import { ActivitySlide, PortalLinkConfig, SiteConfig } from '../types/site';
+import { safeExternalUrl } from '../utils/safeUrl';
+import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
+import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
+import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
+import { ResolvedImage } from './ResolvedImage';
+import { ActivitySlider } from './ActivitySlider';
+
+interface LandingPageProps {
+  config: SiteConfig;
+  activities: ActivitySlide[];
+  isLoadingConfig: boolean;
+  onOpenAdmin: () => void;
+}
+
+interface PortalCardProps {
+  indexLabel: string;
+  portal: PortalLinkConfig;
+  imageRef: string;
+  defaultImageSrc: string;
+  imageAlt: string;
+  fallbackIcon: 'approval' | 'audit';
+  categoryLabel: string;
+}
+
+const PortalCard: React.FC<PortalCardProps> = ({
+  indexLabel,
+  portal,
+  imageRef,
+  defaultImageSrc,
+  imageAlt,
+  fallbackIcon,
+  categoryLabel,
+}) => {
+  const validUrl = safeExternalUrl(portal.url);
+  const isAvailable = portal.enabled && Boolean(validUrl);
+  const Icon = fallbackIcon === 'approval' ? FileCheck2 : ClipboardCheck;
+
+  return (
+    <article className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0B1426]">
+        <ResolvedImage
+          imageRef={imageRef}
+          fallbackSrc={defaultImageSrc}
+          alt={imageAlt}
+          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+          fallbackNode={
+            <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#0B1426] text-white/85 px-6 text-center">
+              <Icon className="w-10 h-10 text-[#EAB308]" />
+              <span className="font-display text-lg font-semibold tracking-tight">{portal.title}</span>
+            </div>
+          }
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/60 via-transparent to-transparent pointer-events-none"
+          aria-hidden="true"
+        />
+      </div>
+
+      <div className="flex flex-1 flex-col p-6 sm:p-8">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="font-mono tabular-nums text-[#C8102E] font-medium">{indexLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>{categoryLabel}</span>
+          {!portal.enabled && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-amber-700 font-medium">Pemeliharaan</span>
+            </>
+          )}
+          {portal.enabled && !validUrl && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-500">Belum dihubungkan</span>
+            </>
+          )}
+        </div>
+
+        <h3 className="mt-2.5 font-display text-2xl font-bold text-[#0B1426] tracking-tight">
+          {portal.title}
+        </h3>
+
+        <p className="mt-3 text-[15px] text-slate-600 leading-relaxed flex-1">
+          {portal.description || 'Akses layanan resmi PT. SKS Listrik Kalimantan.'}
+        </p>
+
+        <div className="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+          {isAvailable && validUrl ? (
+            <a
+              href={validUrl}
+              target={portal.openInNewTab ? '_blank' : '_self'}
+              rel={portal.openInNewTab ? 'noopener noreferrer' : undefined}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] text-white text-sm font-semibold hover:bg-[#172540] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>{portal.buttonLabel}</span>
+              <ArrowUpRight className="w-4 h-4 shrink-0" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-500 text-sm font-medium cursor-not-allowed whitespace-nowrap shrink-0"
+            >
+              <span>
+                {!portal.enabled ? 'Sedang dalam pemeliharaan' : 'Tautan belum diatur admin'}
+              </span>
+            </button>
+          )}
+
+          {isAvailable && validUrl && (
+            <span className="text-xs text-slate-500 font-mono truncate max-w-[200px]">
+              {validUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export const LandingPage: React.FC<LandingPageProps> = ({
+  config,
+  activities,
+  isLoadingConfig,
+  onOpenAdmin,
+}) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems = [
+    { label: 'Beranda', href: '#beranda' },
+    { label: 'Layanan', href: '#layanan' },
+    { label: 'Kegiatan', href: '#kegiatan' },
+    { label: 'Profil', href: '#profil' },
+    { label: 'Kontak', href: '#kontak' },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#0B1426]">
+      {/* Top Corporate Stripe & Navigation */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+        <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line brand wordmark */}
+          <a
+            href="#beranda"
+            className="font-display text-lg font-bold tracking-tight text-[#0B1426] whitespace-nowrap shrink-0"
+          >
+            {config.brandTitle}
+          </a>
+
+          {/* Zone 2: 5 clean single-line navigation links */}
+          <nav
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            aria-label="Navigasi utama"
+          >
+            {navItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="py-1 border-b-2 border-transparent hover:border-[#C8102E] hover:text-[#0B1426] transition-colors whitespace-nowrap shrink-0"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* Zone 3: 1 primary action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Panel Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile navigation drawer */}
+        {mobileMenuOpen && (
+          <nav
+            className="md:hidden border-t border-slate-200 bg-white px-5 py-3 flex flex-col gap-1"
+            aria-label="Navigasi seluler"
+          >
+            {navItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-2.5 text-sm font-medium text-slate-700 hover:text-[#0B1426] border-b border-slate-100 last:border-b-0"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {/* Optional Corporate Announcement Strip */}
+      {config.announcementText.trim().length > 0 && (
+        <div className="bg-[#0B1426] text-white border-b border-[#172540]">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-2.5 text-xs sm:text-sm text-center text-slate-100 tracking-[0.01em]">
+            {config.announcementText}
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section id="beranda" className="bg-white border-b border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 sm:py-16 lg:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+              {/* Left Content Column */}
+              <div className="lg:col-span-6 flex flex-col justify-center">
+                <div className="mb-7">
+                  <img
+                    src="./assets/sks-esdm-logos.png"
+                    alt={`${config.companyName} dan Kementerian ESDM`}
+                    className="h-10 sm:h-11 w-auto object-contain select-none"
+                    draggable={false}
+                  />
+                </div>
+
+                {config.heroKicker && (
+                  <p className="text-xs sm:text-sm font-medium text-[#C8102E] tracking-[0.01em]">
+                    {config.heroKicker}
+                    {config.facilityLabel ? ` · ${config.facilityLabel}` : ''}
+                  </p>
+                )}
+
+                <h1
+                  className="mt-3 font-display font-bold text-[#0B1426] leading-[1.12] tracking-tight text-balance"
+                  style={{ fontSize: 'clamp(2.1rem, 3.6vw, 3.25rem)' }}
+                >
+                  {config.heroTitle}
+                </h1>
+
+                <p className="mt-5 text-[15px] sm:text-base text-slate-600 leading-[1.7] max-w-[54ch]">
+                  {config.heroSubtitle}
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-5">
+                  <a
+                    href="#layanan"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>{config.heroCtaLabel}</span>
+                    <ArrowDown className="w-4 h-4 shrink-0" />
+                  </a>
+
+                  <a
+                    href="#kegiatan"
+                    className="text-sm font-medium text-slate-700 hover:text-[#0B1426] underline underline-offset-4 decoration-slate-300 hover:decoration-[#C8102E] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Lihat kegiatan
+                  </a>
+                </div>
+              </div>
+
+              {/* Right Hero Media Column */}
+              <div className="lg:col-span-6 flex">
+                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-[#0B1426] border border-slate-200">
+                  <ResolvedImage
+                    imageRef={config.heroImageUrl}
+                    fallbackSrc={heroPlantImg}
+                    alt={config.heroCaption || config.companyName}
+                    className="w-full h-full lg:h-full object-cover"
+                    fallbackNode={
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#060C18] p-8 text-center">
+                        <div className="bg-white rounded-lg px-4 py-2.5">
+                          <img
+                            src="./assets/sks-mark.png"
+                            alt={config.companyName}
+                            className="h-9 w-auto object-contain select-none"
+                            draggable={false}
+                          />
+                        </div>
+                        <p className="font-display text-xl font-semibold text-white">
+                          {config.companyName}
+                        </p>
+                        <p className="text-sm text-slate-300">{config.facilityLabel}</p>
+                      </div>
+                    }
+                  />
+
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/80 via-[#0B1426]/15 to-transparent pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  {config.heroCaption && (
+                    <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-medium text-[#EAB308] tracking-[0.01em]">
+                          {config.companyName}
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-white tracking-[0.01em]">
+                          {config.heroCaption}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Primary Portal Menu Section: 01. Approval Portal & 02. Audit */}
+        <section id="layanan" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20 scroll-mt-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+            <div className="max-w-xl">
+              <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                Layanan Utama
+              </p>
+              <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                Pilih Portal Operasional SMK2
+              </h2>
+            </div>
+            <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+              {isLoadingConfig
+                ? 'Memuat tautan portal terbaru...'
+                : 'Gunakan salah satu menu di bawah untuk menuju sistem tujuan sesuai kebutuhan Anda.'}
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            <PortalCard
+              indexLabel="01"
+              portal={config.approvalPortal}
+              imageRef={config.approvalImageUrl}
+              defaultImageSrc={approvalDeskImg}
+              imageAlt="Layanan Approval Portal PT. SKS Listrik Kalimantan"
+              fallbackIcon="approval"
+              categoryLabel="Persetujuan Dokumen"
+            />
+            <PortalCard
+              indexLabel="02"
+              portal={config.auditPortal}
+              imageRef={config.auditImageUrl}
+              defaultImageSrc={auditControlImg}
+              imageAlt="Layanan Audit SMK2 PT. SKS Listrik Kalimantan"
+              fallbackIcon="audit"
+              categoryLabel="Audit & Kepatuhan"
+            />
+          </div>
+        </section>
+
+        {/* Activity Photo Slider Section */}
+        <ActivitySlider
+          title={config.activitiesSectionTitle}
+          subtitle={config.activitiesSectionSubtitle}
+          slides={activities}
+        />
+
+        {/* Corporate Facts Strip & Governance Profile */}
+        <section id="profil" className="bg-[#F5F7FA] border-t border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            {/* 4-Column Hairline Metrics Strip */}
+            {config.metrics.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 pb-12 border-b border-slate-200">
+                {config.metrics.map((metric, idx) => (
+                  <div key={`${metric.label}-${idx}`}>
+                    <p className="font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tabular-nums tracking-tight">
+                      {metric.value}
+                    </p>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-snug">{metric.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Governance Statement */}
+            <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="lg:col-span-5 flex flex-col items-start gap-4">
+                <img
+                  src="./assets/sks-logo.png"
+                  alt={config.companyName}
+                  className="h-12 sm:h-14 w-auto object-contain select-none"
+                  draggable={false}
+                />
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Profil Operasional</p>
+                  <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#0B1426] tracking-tight text-balance">
+                    {config.governanceTitle}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <p className="text-[15px] text-slate-600 leading-[1.75]">
+                  {config.governanceBody}
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
+                  <span>{config.companyName}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{config.facilityLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Standar Keselamatan Ketenagalistrikan ESDM</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Quiet Corporate Footer */}
+      <footer id="kontak" className="bg-[#0B1426] text-slate-300 scroll-mt-16">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 sm:py-14">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/10">
+            <div className="md:col-span-5">
+              <div className="flex items-center gap-3">
+                <div className="bg-white rounded-md px-2 py-1 shrink-0">
+                  <img
+                    src="./assets/sks-mark.png"
+                    alt={config.companyName}
+                    className="h-6 w-auto object-contain select-none"
+                    draggable={false}
+                  />
+                </div>
+                <span className="font-display text-base font-bold text-white tracking-[0.01em]">
+                  {config.companyName}
+                </span>
+              </div>
+              {config.facilityLabel && (
+                <p className="mt-3 text-sm text-slate-400 flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#EAB308] shrink-0" />
+                  <span>{config.facilityLabel}</span>
+                </p>
+              )}
+              {config.contactAddress && (
+                <p className="mt-2 text-sm text-slate-400 flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-[#EAB308] shrink-0 mt-0.5" />
+                  <span>{config.contactAddress}</span>
+                </p>
+              )}
+              {config.contactEmail && (
+                <p className="mt-2 text-sm text-slate-400 flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[#EAB308] shrink-0" />
+                  <a
+                    href={`mailto:${config.contactEmail}`}
+                    className="hover:text-white transition-colors"
+                  >
+                    {config.contactEmail}
+                  </a>
+                </p>
+              )}
+            </div>
+
+            <div className="md:col-span-3">
+              <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Navigasi</h3>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {navItems.map((item) => (
+                  <li key={item.href}>
+                    <a href={item.href} className="text-slate-400 hover:text-white transition-colors">
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="md:col-span-4">
+              <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Layanan Portal</h3>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li>
+                  {config.approvalPortal.enabled && safeExternalUrl(config.approvalPortal.url) ? (
+                    <a
+                      href={safeExternalUrl(config.approvalPortal.url)}
+                      target={config.approvalPortal.openInNewTab ? '_blank' : '_self'}
+                      rel={config.approvalPortal.openInNewTab ? 'noopener noreferrer' : undefined}
+                      className="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <span>{config.approvalPortal.title}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <span className="text-slate-500">{config.approvalPortal.title}</span>
+                  )}
+                </li>
+                <li>
+                  {config.auditPortal.enabled && safeExternalUrl(config.auditPortal.url) ? (
+                    <a
+                      href={safeExternalUrl(config.auditPortal.url)}
+                      target={config.auditPortal.openInNewTab ? '_blank' : '_self'}
+                      rel={config.auditPortal.openInNewTab ? 'noopener noreferrer' : undefined}
+                      className="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <span>{config.auditPortal.title}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <span className="text-slate-500">{config.auditPortal.title}</span>
+                  )}
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenAdmin}
+                    className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Pengaturan Website (Admin)
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400">
+            <p>{config.footerNote}</p>
+            <p>PT. SKS Listrik Kalimantan · Kementerian ESDM</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
