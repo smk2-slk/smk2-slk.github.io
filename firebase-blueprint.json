@@ -43,6 +43,10 @@
         "activitiesSectionTitle": { "type": "string", "maxLength": 100 },
         "activitiesSectionSubtitle": { "type": "string", "maxLength": 240 },
         "announcementText": { "type": "string", "maxLength": 240 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementLabel": { "type": "string", "maxLength": 40 },
+        "announcementUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
+        "announcementLinkLabel": { "type": "string", "maxLength": 40 },
         "approvalPortal": { "$ref": "#/entities/PortalLinkItem" },
         "auditPortal": { "$ref": "#/entities/PortalLinkItem" },
         "metrics": { "type": "array" },
@@ -99,6 +103,27 @@
       },
       "required": ["id", "title", "dateLabel", "description", "imageUrl", "order", "active", "createdAt", "updatedAt", "updatedBy"]
     },
+    "SiteApp": {
+      "title": "SiteApp",
+      "description": "Dynamic internal application shortcut card displayed in the Aplikasi section of the landing page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 48 },
+        "description": { "type": "string", "maxLength": 320 },
+        "url": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
+        "buttonLabel": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "imageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "openInNewTab": { "type": "boolean" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "title", "category", "description", "url", "buttonLabel", "imageUrl", "openInNewTab", "order", "active", "createdAt", "updatedAt", "updatedBy"]
+    },
     "SiteMedia": {
       "title": "SiteMedia",
       "description": "Compressed image asset uploaded via the Admin Panel for the landing page photos or activity slider.",
@@ -137,6 +162,10 @@
     "/siteActivities/{activityId}": {
       "schema": { "$ref": "#/entities/SiteActivity" },
       "description": "Ordered activity documentation slides displayed on the public landing page gallery carousel."
+    },
+    "/siteApps/{appId}": {
+      "schema": { "$ref": "#/entities/SiteApp" },
+      "description": "Ordered internal application shortcut cards displayed on the public landing page."
     },
     "/siteMedia/{mediaId}": {
       "schema": { "$ref": "#/entities/SiteMedia" },

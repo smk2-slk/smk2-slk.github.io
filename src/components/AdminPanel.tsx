@@ -23,7 +23,6 @@ import {
 import { User } from 'firebase/auth';
 import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
 import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
-import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import briefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
 import {
   ActivitySlide,
@@ -32,19 +31,27 @@ import {
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_SITE_CONFIG,
   MAX_ACTIVITY_SLIDES,
+  MAX_SITE_APPS,
   OWNER_ADMIN_EMAILS,
   SITE_FIELD_LIMITS,
+  SiteAppItem,
   SiteConfig,
 } from '../types/site';
 import {
   addAdminUser,
+  buildDefaultAppsFromConfig,
+  DEFAULT_APP_FALLBACK_MAP,
   deleteActivitySlide,
+  deleteSiteApp,
   fetchAllActivitiesForAdmin,
+  fetchAllAppsForAdmin,
   listAdminUsers,
   removeAdminUser,
   saveActivitySlide,
+  saveSiteApp,
   saveSiteConfig,
   seedDefaultActivitiesToFirestore,
+  seedDefaultAppsFromConfig,
   updateAdminUserStatus,
   validateImageRefInput,
   validatePortalUrlInput,
@@ -54,14 +61,16 @@ import { safeExternalUrl } from '../utils/safeUrl';
 import { ConfirmModal } from './ConfirmModal';
 import { ResolvedImage } from './ResolvedImage';
 
-type AdminTab = 'links' | 'media' | 'content' | 'admins';
+type AdminTab = 'apps' | 'media' | 'content' | 'admins';
 
 interface AdminPanelProps {
   currentUser: User;
   isOwner: boolean;
   config: SiteConfig;
+  apps: SiteAppItem[];
   activities: ActivitySlide[];
   onConfigSaved: (next: SiteConfig) => void;
+  onAppsChanged: (next: SiteAppItem[]) => void;
   onActivitiesChanged: (next: ActivitySlide[]) => void;
   onBackToSite: () => void;
   onSignOut: () => void;
@@ -207,18 +216,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   currentUser,
   isOwner,
   config,
+  apps,
   activities,
   onConfigSaved,
+  onAppsChanged,
   onActivitiesChanged,
   onBackToSite,
   onSignOut,
   pushToast,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('links');
+  const [activeTab, setActiveTab] = useState<AdminTab>('apps');
   const [draft, setDraft] = useState<SiteConfig>(() => cloneConfig(config));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+
+  // Dynamic applications admin state
+  const [adminApps, setAdminApps] = useState<SiteAppItem[]>(apps);
+  const [appsSeeded, setAppsSeeded] = useState(false);
+  const [loadingApps, setLoadingApps] = useState(false);
+  const [seedingApps, setSeedingApps] = useState(false);
+  const [appError, setAppError] = useState<string | null>(null);
+
+  const [appFormOpen, setAppFormOpen] = useState(false);
+  const [editingAppId, setEditingAppId] = useState<string | null>(null);
+  const [appTitle, setAppTitle] = useState('');
+  const [appCategory, setAppCategory] = useState('');
+  const [appDesc, setAppDesc] = useState('');
+  const [appUrl, setAppUrl] = useState('');
+  const [appButtonLabel, setAppButtonLabel] = useState('Buka Aplikasi');
+  const [appImageUrl, setAppImageUrl] = useState('');
+  const [appOrder, setAppOrder] = useState(1);
+  const [appOpenInNewTab, setAppOpenInNewTab] = useState(true);
+  const [appActive, setAppActive] = useState(true);
+  const [appUploading, setAppUploading] = useState(false);
+  const [appSaving, setAppSaving] = useState(false);
+  const appFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [deleteAppTarget, setDeleteAppTarget] = useState<SiteAppItem | null>(null);
+  const [deletingApp, setDeletingApp] = useState(false);
 
   // Activity gallery admin state
   const [adminActivities, setAdminActivities] = useState<ActivitySlide[]>(activities);
@@ -254,6 +289,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   useEffect(() => {
     setDraft(cloneConfig(config));
   }, [config]);
+
+  useEffect(() => {
+    if (activeTab !== 'apps') return;
+    let active = true;
+    setLoadingApps(true);
+    setAppError(null);
+    fetchAllAppsForAdmin()
+      .then((rows) => {
+        if (!active) return;
+        if (rows.length > 0) {
+          setAdminApps(rows);
+          setAppsSeeded(true);
+        } else {
+          setAdminApps(buildDefaultAppsFromConfig(config));
+          setAppsSeeded(false);
+        }
+      })
+      .catch(() => {
+        if (active) setAppError('Gagal memuat daftar aplikasi dari server.');
+      })
+      .finally(() => {
+        if (active) setLoadingApps(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, config]);
 
   useEffect(() => {
     if (activeTab !== 'media') return;
@@ -301,27 +363,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     };
   }, [isOwner, activeTab]);
 
-  const approvalUrlError = useMemo(
-    () => validatePortalUrlInput(draft.approvalPortal.url),
-    [draft.approvalPortal.url]
-  );
-  const auditUrlError = useMemo(
-    () => validatePortalUrlInput(draft.auditPortal.url),
-    [draft.auditPortal.url]
+  const announcementUrlError = useMemo(
+    () => validatePortalUrlInput(draft.announcementUrl),
+    [draft.announcementUrl]
   );
   const heroImgError = useMemo(() => validateImageRefInput(draft.heroImageUrl), [draft.heroImageUrl]);
-  const approvalImgError = useMemo(
-    () => validateImageRefInput(draft.approvalImageUrl),
-    [draft.approvalImageUrl]
-  );
-  const auditImgError = useMemo(
-    () => validateImageRefInput(draft.auditImageUrl),
-    [draft.auditImageUrl]
-  );
 
-  const hasValidationError = Boolean(
-    approvalUrlError || auditUrlError || heroImgError || approvalImgError || auditImgError
-  );
+  const hasValidationError = Boolean(announcementUrlError || heroImgError);
 
   const isDirty = useMemo(() => {
     const pick = (c: SiteConfig) =>
@@ -335,13 +383,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         heroCtaLabel: c.heroCtaLabel,
         heroCaption: c.heroCaption,
         heroImageUrl: c.heroImageUrl,
-        approvalImageUrl: c.approvalImageUrl,
-        auditImageUrl: c.auditImageUrl,
         activitiesSectionTitle: c.activitiesSectionTitle,
         activitiesSectionSubtitle: c.activitiesSectionSubtitle,
         announcementText: c.announcementText,
-        approvalPortal: c.approvalPortal,
-        auditPortal: c.auditPortal,
+        announcementEnabled: c.announcementEnabled,
+        announcementLabel: c.announcementLabel,
+        announcementUrl: c.announcementUrl,
+        announcementLinkLabel: c.announcementLinkLabel,
         metrics: c.metrics,
         governanceTitle: c.governanceTitle,
         governanceBody: c.governanceBody,
@@ -352,6 +400,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return pick(draft) !== pick(config);
   }, [draft, config]);
 
+  const syncPublicApps = (allRows: SiteAppItem[]) => {
+    const visible = allRows
+      .filter((item) => item.active)
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    onAppsChanged(visible);
+  };
+
   const syncPublicActivities = (allRows: ActivitySlide[]) => {
     const visible = allRows
       .filter((item) => item.active)
@@ -361,19 +416,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleSave = async () => {
     setSaveError(null);
-    if (approvalUrlError) {
-      setActiveTab('links');
-      setSaveError(`Approval Portal: ${approvalUrlError}`);
-      return;
-    }
-    if (auditUrlError) {
-      setActiveTab('links');
-      setSaveError(`Audit: ${auditUrlError}`);
-      return;
-    }
-    if (heroImgError || approvalImgError || auditImgError) {
+    if (heroImgError) {
       setActiveTab('media');
-      setSaveError(heroImgError || approvalImgError || auditImgError);
+      setSaveError(heroImgError);
+      return;
+    }
+    if (announcementUrlError) {
+      setActiveTab('content');
+      setSaveError(`Pengumuman / Agenda: ${announcementUrlError}`);
       return;
     }
     if (!draft.brandTitle.trim() || !draft.heroTitle.trim()) {
@@ -388,7 +438,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       onConfigSaved(saved);
       pushToast(
         'Pengaturan tersimpan',
-        'Perubahan tautan, foto, dan konten website langsung aktif pada landing page.',
+        'Perubahan foto, pengumuman, dan konten website langsung aktif pada landing page.',
         'success'
       );
     } catch (err) {
@@ -409,6 +459,212 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       'Klik Simpan Perubahan untuk menerapkan konfigurasi awal ke website.',
       'info'
     );
+  };
+
+  // Dynamic app helpers
+  const handleSeedDefaultApps = async () => {
+    setSeedingApps(true);
+    setAppError(null);
+    try {
+      const saved = await seedDefaultAppsFromConfig(config);
+      setAdminApps(saved);
+      setAppsSeeded(true);
+      syncPublicApps(saved);
+      pushToast('Daftar aplikasi diaktifkan', 'Aplikasi bawaan siap diubah, diurutkan, atau ditambah.', 'success');
+    } catch (err) {
+      setAppError(err instanceof Error ? err.message : 'Gagal mengaktifkan daftar aplikasi.');
+    } finally {
+      setSeedingApps(false);
+    }
+  };
+
+  const openAddAppForm = () => {
+    if (adminApps.length >= MAX_SITE_APPS) {
+      setAppError(`Maksimal ${MAX_SITE_APPS} aplikasi. Hapus salah satu aplikasi terlebih dahulu.`);
+      return;
+    }
+    const nextOrder = adminApps.length > 0 ? Math.max(...adminApps.map((a) => a.order)) + 1 : 1;
+    setEditingAppId(null);
+    setAppTitle('');
+    setAppCategory('Operasional');
+    setAppDesc('');
+    setAppUrl('');
+    setAppButtonLabel('Buka Aplikasi');
+    setAppImageUrl('');
+    setAppOrder(nextOrder);
+    setAppOpenInNewTab(true);
+    setAppActive(true);
+    setAppError(null);
+    setAppFormOpen(true);
+  };
+
+  const openEditAppForm = (item: SiteAppItem) => {
+    setEditingAppId(item.id);
+    setAppTitle(item.title);
+    setAppCategory(item.category);
+    setAppDesc(item.description);
+    setAppUrl(item.url);
+    setAppButtonLabel(item.buttonLabel || 'Buka Aplikasi');
+    setAppImageUrl(item.imageUrl);
+    setAppOrder(item.order);
+    setAppOpenInNewTab(item.openInNewTab);
+    setAppActive(item.active);
+    setAppError(null);
+    setAppFormOpen(true);
+  };
+
+  const handleAppFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAppError(null);
+    setAppUploading(true);
+    try {
+      const mediaId = editingAppId ? `app-${editingAppId}` : `app-${Date.now()}`;
+      const { ref } = await uploadSiteMedia(mediaId, file);
+      setAppImageUrl(ref);
+      pushToast('Foto aplikasi diunggah', 'Klik Simpan Aplikasi untuk menerapkannya.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto aplikasi.';
+      setAppError(msg);
+      pushToast('Gagal mengunggah', msg, 'critical');
+    } finally {
+      setAppUploading(false);
+    }
+  };
+
+  const handleSaveApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAppError(null);
+    if (!appTitle.trim()) {
+      setAppError('Nama aplikasi wajib diisi.');
+      return;
+    }
+    const urlErr = validatePortalUrlInput(appUrl);
+    if (urlErr) {
+      setAppError(urlErr);
+      return;
+    }
+    const imgErr = validateImageRefInput(appImageUrl);
+    if (imgErr) {
+      setAppError(imgErr);
+      return;
+    }
+    if (!editingAppId && adminApps.length >= MAX_SITE_APPS) {
+      setAppError(`Maksimal ${MAX_SITE_APPS} aplikasi.`);
+      return;
+    }
+
+    setAppSaving(true);
+    try {
+      let baseList = adminApps;
+      if (!appsSeeded) {
+        baseList = await seedDefaultAppsFromConfig(config);
+        setAppsSeeded(true);
+      }
+      const id = editingAppId || `app-${Date.now()}`;
+      const saved = await saveSiteApp({
+        id,
+        title: appTitle,
+        category: appCategory,
+        description: appDesc,
+        url: appUrl,
+        buttonLabel: appButtonLabel || 'Buka Aplikasi',
+        imageUrl: appImageUrl,
+        openInNewTab: appOpenInNewTab,
+        order: appOrder,
+        active: appActive,
+        isNew: !editingAppId,
+      });
+      const nextList = [
+        ...baseList.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminApps(nextList);
+      syncPublicApps(nextList);
+      setAppFormOpen(false);
+      pushToast(
+        editingAppId ? 'Aplikasi diperbarui' : 'Aplikasi ditambahkan',
+        'Perubahan daftar aplikasi langsung aktif pada landing page.',
+        'success'
+      );
+    } catch (err) {
+      setAppError(err instanceof Error ? err.message : 'Gagal menyimpan aplikasi.');
+    } finally {
+      setAppSaving(false);
+    }
+  };
+
+  const handleMoveApp = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= adminApps.length) return;
+    setAppError(null);
+    try {
+      let current = [...adminApps];
+      if (!appsSeeded) {
+        current = await seedDefaultAppsFromConfig(config);
+        setAppsSeeded(true);
+      }
+      const swapped = [...current];
+      const temp = swapped[index];
+      swapped[index] = swapped[targetIdx];
+      swapped[targetIdx] = temp;
+
+      const updated: SiteAppItem[] = [];
+      for (let i = 0; i < swapped.length; i += 1) {
+        const saved = await saveSiteApp({ ...swapped[i], order: i + 1 });
+        updated.push(saved);
+      }
+      setAdminApps(updated);
+      syncPublicApps(updated);
+      pushToast('Urutan diperbarui', 'Urutan kartu aplikasi telah disimpan.', 'info');
+    } catch (err) {
+      setAppError(err instanceof Error ? err.message : 'Gagal mengubah urutan aplikasi.');
+    }
+  };
+
+  const handleToggleAppActive = async (item: SiteAppItem) => {
+    setAppError(null);
+    try {
+      let baseList = adminApps;
+      if (!appsSeeded) {
+        baseList = await seedDefaultAppsFromConfig(config);
+        setAppsSeeded(true);
+      }
+      const saved = await saveSiteApp({ ...item, active: !item.active });
+      const nextList = baseList
+        .map((row) => (row.id === saved.id ? saved : row))
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminApps(nextList);
+      syncPublicApps(nextList);
+      pushToast(saved.active ? 'Aplikasi ditampilkan' : 'Aplikasi disembunyikan', saved.title, 'info');
+    } catch (err) {
+      setAppError(err instanceof Error ? err.message : 'Gagal memperbarui status aplikasi.');
+    }
+  };
+
+  const handleConfirmDeleteApp = async () => {
+    if (!deleteAppTarget) return;
+    setDeletingApp(true);
+    setAppError(null);
+    try {
+      let baseList = adminApps;
+      if (!appsSeeded) {
+        baseList = await seedDefaultAppsFromConfig(config);
+        setAppsSeeded(true);
+      }
+      await deleteSiteApp(deleteAppTarget.id);
+      await deleteSiteMedia(deleteAppTarget.imageUrl).catch(() => {});
+      const nextList = baseList.filter((item) => item.id !== deleteAppTarget.id);
+      setAdminApps(nextList);
+      syncPublicApps(nextList);
+      setDeleteAppTarget(null);
+      pushToast('Aplikasi dihapus', 'Kartu aplikasi telah dihapus dari landing page.', 'info');
+    } catch (err) {
+      setAppError(err instanceof Error ? err.message : 'Gagal menghapus aplikasi.');
+    } finally {
+      setDeletingApp(false);
+    }
   };
 
   // Activity slide helpers
@@ -675,166 +931,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
   };
 
-  const renderPortalEditor = (
-    key: 'approvalPortal' | 'auditPortal',
-    indexLabel: string,
-    urlError: string | null
-  ) => {
-    const portal = draft[key];
-    const testHref = safeExternalUrl(portal.url);
 
-    return (
-      <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-          <div>
-            <p className="text-xs font-mono font-medium text-[#C8102E]">{indexLabel}</p>
-            <h2 className="mt-1 font-display text-lg font-bold text-[#0B1426]">
-              {portal.title || (key === 'approvalPortal' ? 'Approval Portal' : 'Audit')}
-            </h2>
-          </div>
-
-          <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={portal.enabled}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  [key]: { ...prev[key], enabled: e.target.checked },
-                }))
-              }
-              className="w-4 h-4 rounded border-slate-300 text-[#0B1426] focus:ring-[#C8102E]"
-            />
-            <span>Aktifkan menu di halaman utama</span>
-          </label>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-              Link Tujuan (URL)
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <input
-                type="url"
-                value={portal.url}
-                maxLength={SITE_FIELD_LIMITS.portalUrl}
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    [key]: { ...prev[key], url: e.target.value },
-                  }))
-                }
-                placeholder="https://contoh-sistem.perusahaan.co.id"
-                className={`flex-1 h-10 px-3.5 text-sm font-mono bg-white border rounded-lg transition-colors ${
-                  urlError ? 'border-red-400 focus:border-red-500' : 'border-slate-300 focus:border-[#0B1426]'
-                }`}
-              />
-              {testHref ? (
-                <a
-                  href={testHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Uji Link</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed whitespace-nowrap shrink-0"
-                >
-                  <span>Uji Link</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            {urlError ? (
-              <p className="mt-1.5 text-xs text-[#C8102E]">{urlError}</p>
-            ) : (
-              <p className="mt-1.5 text-xs text-slate-500">
-                Gunakan URL lengkap diawali <span className="font-mono">https://</span> atau{' '}
-                <span className="font-mono">http://</span>.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-              Nama Menu / Judul Kartu
-            </label>
-            <input
-              type="text"
-              value={portal.title}
-              maxLength={SITE_FIELD_LIMITS.portalTitle}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  [key]: { ...prev[key], title: e.target.value },
-                }))
-              }
-              className="w-full h-10 px-3.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-              Teks Tombol
-            </label>
-            <input
-              type="text"
-              value={portal.buttonLabel}
-              maxLength={SITE_FIELD_LIMITS.portalButtonLabel}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  [key]: { ...prev[key], buttonLabel: e.target.value },
-                }))
-              }
-              className="w-full h-10 px-3.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426]"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-              Deskripsi Singkat
-            </label>
-            <textarea
-              rows={3}
-              value={portal.description}
-              maxLength={SITE_FIELD_LIMITS.portalDescription}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  [key]: { ...prev[key], description: e.target.value },
-                }))
-              }
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={portal.openInNewTab}
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    [key]: { ...prev[key], openInNewTab: e.target.checked },
-                  }))
-                }
-                className="w-4 h-4 rounded border-slate-300 text-[#0B1426] focus:ring-[#C8102E]"
-              />
-              <span>Buka tautan di tab baru</span>
-            </label>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#0B1426]">
@@ -891,7 +988,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
           </div>
 
-          {activeTab !== 'admins' && (
+          {activeTab !== 'admins' && activeTab !== 'apps' && (
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
@@ -923,16 +1020,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'links'}
-            onClick={() => setActiveTab('links')}
+            aria-selected={activeTab === 'apps'}
+            onClick={() => setActiveTab('apps')}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'links'
+              activeTab === 'apps'
                 ? 'bg-white text-[#0B1426] shadow-sm'
                 : 'text-slate-600 hover:text-[#0B1426]'
             }`}
           >
             <Link2 className="w-4 h-4" />
-            <span>Tautan Portal</span>
+            <span>Daftar Aplikasi</span>
           </button>
 
           <button
@@ -991,30 +1088,195 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
-        {/* TAB 1: Portal Links */}
-        {activeTab === 'links' && (
+        {/* TAB 1: Dynamic Employee Applications */}
+        {activeTab === 'apps' && (
           <div className="mt-6 space-y-6">
-            {renderPortalEditor('approvalPortal', '01 · Portal Pertama', approvalUrlError)}
-            {renderPortalEditor('auditPortal', '02 · Portal Kedua', auditUrlError)}
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Daftar Aplikasi Karyawan
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Tambah, ubah, urutkan, atau sembunyikan kartu aplikasi seperti{' '}
+                    <span className="font-mono text-xs">smk2-slk.web.id/nama-repo/</span> (maksimal{' '}
+                    <span className="font-semibold text-[#0B1426]">{MAX_SITE_APPS} aplikasi</span>).{' '}
+                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                      [{adminApps.length} / {MAX_SITE_APPS}]
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {!appsSeeded && !loadingApps && (
+                    <button
+                      type="button"
+                      disabled={seedingApps}
+                      onClick={() => void handleSeedDefaultApps()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      {seedingApps && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Simpan Awal</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={adminApps.length >= MAX_SITE_APPS}
+                    onClick={openAddAppForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      {adminApps.length >= MAX_SITE_APPS
+                        ? `Maks. ${MAX_SITE_APPS} Aplikasi`
+                        : 'Tambah Aplikasi'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {appError && (
+                <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{appError}</span>
+                </div>
+              )}
+
+              {loadingApps ? (
+                <div className="px-6 py-10 text-sm text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat daftar aplikasi...</span>
+                </div>
+              ) : adminApps.length === 0 ? (
+                <div className="px-6 py-10 text-sm text-slate-500">
+                  Belum ada aplikasi. Klik <span className="font-semibold">Tambah Aplikasi</span> untuk menambahkan aplikasi pertama.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {adminApps.map((item, idx) => {
+                    const testHref = safeExternalUrl(item.url);
+                    return (
+                      <div
+                        key={item.id}
+                        className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
+                      >
+                        <div className="w-full sm:w-32 aspect-[4/3] rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                          <ResolvedImage
+                            imageRef={item.imageUrl}
+                            fallbackSrc={
+                              item.fallbackAsset ||
+                              DEFAULT_APP_FALLBACK_MAP[item.id] ||
+                              approvalDeskImg
+                            }
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="font-mono font-medium text-[#C8102E] tabular-nums">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            {item.category && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{item.category}</span>
+                              </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span className={item.active ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                              {item.active ? 'Ditampilkan' : 'Disembunyikan'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-[#0B1426] truncate">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500 font-mono truncate">
+                            {testHref || 'Tautan belum diisi'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          {testHref && (
+                            <a
+                              href={testHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Buka ${item.title}`}
+                              className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => void handleMoveApp(idx, -1)}
+                            aria-label="Pindah ke atas"
+                            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === adminApps.length - 1}
+                            onClick={() => void handleMoveApp(idx, 1)}
+                            aria-label="Pindah ke bawah"
+                            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleAppActive(item)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {item.active ? 'Sembunyikan' : 'Tampilkan'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditAppForm(item)}
+                            aria-label={`Edit ${item.title}`}
+                            className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteAppTarget(item)}
+                            aria-label={`Hapus ${item.title}`}
+                            className="p-2 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {/* TAB 2: Front-Page Photos & Activity Gallery Slider */}
+        {/* TAB 2: Front-Page Hero Photo & Activity Gallery Slider */}
         {activeTab === 'media' && (
           <div className="mt-6 space-y-6">
-            {/* Front Page Photos */}
+            {/* Hero Photo */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
               <div className="pb-4 border-b border-slate-100">
                 <h2 className="font-display text-lg font-bold text-[#0B1426]">
-                  Foto Halaman Depan
+                  Foto Utama Halaman Depan (Hero)
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Unggah foto langsung dari perangkat atau masukkan tautan URL gambar. Klik{' '}
-                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> di atas setelah mengganti foto.
+                  Unggah foto langsung dari perangkat atau masukkan URL gambar. Foto kartu masing-masing aplikasi diatur langsung di tab{' '}
+                  <span className="font-semibold text-[#0B1426]">Daftar Aplikasi</span>. Klik{' '}
+                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> setelah mengganti foto hero.
                 </p>
               </div>
 
-              <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="mt-5 max-w-md">
                 <ImageSlotEditor
                   label="Foto Utama (Hero)"
                   helperText="Rekomendasi rasio 16:9 (landscape)."
@@ -1022,24 +1284,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   fallbackSrc={heroPlantImg}
                   mediaSlotId="hero-main"
                   onChange={(nextRef) => setDraft((prev) => ({ ...prev, heroImageUrl: nextRef }))}
-                  pushToast={pushToast}
-                />
-                <ImageSlotEditor
-                  label="Foto Approval Portal"
-                  helperText="Rekomendasi rasio 4:3."
-                  value={draft.approvalImageUrl}
-                  fallbackSrc={approvalDeskImg}
-                  mediaSlotId="approval-card"
-                  onChange={(nextRef) => setDraft((prev) => ({ ...prev, approvalImageUrl: nextRef }))}
-                  pushToast={pushToast}
-                />
-                <ImageSlotEditor
-                  label="Foto Portal Audit"
-                  helperText="Rekomendasi rasio 4:3."
-                  value={draft.auditImageUrl}
-                  fallbackSrc={auditControlImg}
-                  mediaSlotId="audit-card"
-                  onChange={(nextRef) => setDraft((prev) => ({ ...prev, auditImageUrl: nextRef }))}
                   pushToast={pushToast}
                 />
               </div>
@@ -1357,9 +1601,70 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
                 </div>
 
+              </div>
+            </div>
+
+            {/* Announcement / Agenda Banner Card */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Pengumuman / Agenda Penting
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Tampilkan informasi jadwal audit, inspeksi, atau pengumuman dengan tautan klik opsional di bagian atas halaman depan.
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={draft.announcementEnabled}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, announcementEnabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                  />
+                  <span>Tampilkan banner</span>
+                </label>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Label Singkat (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.announcementLabel}
+                    maxLength={SITE_FIELD_LIMITS.announcementLabel}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, announcementLabel: e.target.value }))
+                    }
+                    placeholder="Contoh: Agenda · Info Penting"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Teks Tautan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.announcementLinkLabel}
+                    maxLength={SITE_FIELD_LIMITS.announcementLinkLabel}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, announcementLinkLabel: e.target.value }))
+                    }
+                    placeholder="Contoh: Lihat Detail"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-                    Pengumuman Atas (Opsional)
+                    Isi Pengumuman / Agenda
                   </label>
                   <input
                     type="text"
@@ -1368,9 +1673,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, announcementText: e.target.value }))
                     }
-                    placeholder="Kosongkan bila tidak ada pengumuman."
+                    placeholder="Contoh: Audit Internal SMK2 Triwulan I dijadwalkan 15 Januari 2027."
                     className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
                   />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Tautan Tujuan (Opsional)
+                  </label>
+                  <input
+                    type="url"
+                    value={draft.announcementUrl}
+                    maxLength={SITE_FIELD_LIMITS.announcementUrl}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, announcementUrl: e.target.value }))
+                    }
+                    placeholder="https://smk2-slk.web.id/..."
+                    className={`w-full h-10 px-3.5 text-sm font-mono border rounded-lg ${
+                      announcementUrlError
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-[#0B1426]'
+                    }`}
+                  />
+                  {announcementUrlError && (
+                    <p className="mt-1.5 text-xs text-[#C8102E]">{announcementUrlError}</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -1788,14 +2116,237 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
+      {/* App Add/Edit Modal */}
+      {appFormOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="app-modal-title"
+        >
+          <form
+            onSubmit={handleSaveApp}
+            className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-lg max-h-[92vh] overflow-y-auto animate-fade-slide"
+          >
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <h3 id="app-modal-title" className="font-display text-lg font-bold text-[#0B1426]">
+                {editingAppId ? 'Edit Aplikasi' : 'Tambah Aplikasi'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAppFormOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup form"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <div className="aspect-[4/3] w-full rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
+                  <ResolvedImage
+                    imageRef={appImageUrl}
+                    fallbackSrc={
+                      (editingAppId && DEFAULT_APP_FALLBACK_MAP[editingAppId]) ||
+                      approvalDeskImg
+                    }
+                    alt={appTitle || 'Pratinjau foto aplikasi'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    ref={appFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleAppFileUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={appUploading}
+                    onClick={() => appFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {appUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{appUploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
+                  </button>
+                  <input
+                    type="text"
+                    value={appImageUrl}
+                    maxLength={SITE_FIELD_LIMITS.imageUrl}
+                    onChange={(e) => setAppImageUrl(e.target.value)}
+                    placeholder="atau tempel URL foto https://..."
+                    className="flex-1 h-10 px-3 text-xs font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Nama Aplikasi
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={appTitle}
+                    maxLength={SITE_FIELD_LIMITS.portalTitle}
+                    onChange={(e) => setAppTitle(e.target.value)}
+                    placeholder="Contoh: Approval Portal"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Urutan
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={appOrder}
+                    onChange={(e) => setAppOrder(Number(e.target.value) || 0)}
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Kategori
+                  </label>
+                  <input
+                    type="text"
+                    value={appCategory}
+                    maxLength={SITE_FIELD_LIMITS.appCategory}
+                    onChange={(e) => setAppCategory(e.target.value)}
+                    placeholder="Contoh: Audit & Kepatuhan"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Teks Tombol
+                  </label>
+                  <input
+                    type="text"
+                    value={appButtonLabel}
+                    maxLength={SITE_FIELD_LIMITS.portalButtonLabel}
+                    onChange={(e) => setAppButtonLabel(e.target.value)}
+                    placeholder="Contoh: Buka Aplikasi"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Link Tujuan (URL)
+                </label>
+                <input
+                  type="url"
+                  value={appUrl}
+                  maxLength={SITE_FIELD_LIMITS.portalUrl}
+                  onChange={(e) => setAppUrl(e.target.value)}
+                  placeholder="https://smk2-slk.web.id/nama-repo/"
+                  className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Deskripsi Singkat
+                </label>
+                <textarea
+                  rows={3}
+                  value={appDesc}
+                  maxLength={SITE_FIELD_LIMITS.portalDescription}
+                  onChange={(e) => setAppDesc(e.target.value)}
+                  placeholder="Jelaskan fungsi aplikasi untuk membantu pekerjaan karyawan..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6">
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={appActive}
+                    onChange={(e) => setAppActive(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                  />
+                  <span>Tampilkan di halaman depan</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={appOpenInNewTab}
+                    onChange={(e) => setAppOpenInNewTab(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                  />
+                  <span>Buka di tab baru</span>
+                </label>
+              </div>
+
+              {appError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{appError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setAppFormOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={appSaving || appUploading}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {appSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{appSaving ? 'Menyimpan...' : 'Simpan Aplikasi'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <ConfirmModal
         open={resetModalOpen}
         title="Kembalikan pengaturan awal?"
-        description="Formulir akan diisi ulang dengan teks bawaan perusahaan, foto bawaan, dan tautan kosong. Perubahan baru aktif setelah Anda menekan Simpan Perubahan."
+        description="Formulir akan diisi ulang dengan teks bawaan perusahaan, foto hero bawaan, dan pengumuman kosong. Perubahan baru aktif setelah Anda menekan Simpan Perubahan."
         confirmLabel="Kembalikan Draf"
         tone="warning"
         onConfirm={handleResetDefaults}
         onCancel={() => setResetModalOpen(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteAppTarget)}
+        title="Hapus aplikasi?"
+        description={
+          deleteAppTarget
+            ? `Kartu aplikasi "${deleteAppTarget.title}" akan dihapus dari halaman depan.`
+            : ''
+        }
+        confirmLabel="Hapus Aplikasi"
+        tone="danger"
+        loading={deletingApp}
+        onConfirm={() => void handleConfirmDeleteApp()}
+        onCancel={() => setDeleteAppTarget(null)}
       />
 
       <ConfirmModal

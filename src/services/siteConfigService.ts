@@ -13,6 +13,8 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
+import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import {
   ActivitySlide,
   AdminUserEntry,
@@ -21,8 +23,10 @@ import {
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
   MAX_ACTIVITY_SLIDES,
+  MAX_SITE_APPS,
   PortalLinkConfig,
   SITE_FIELD_LIMITS,
+  SiteAppItem,
   SiteConfig,
   SiteMetricConfig,
 } from '../types/site';
@@ -32,7 +36,13 @@ import { isMediaRef, safeExternalUrl } from '../utils/safeUrl';
 const SITE_CONFIG_COLLECTION = 'siteConfig';
 const SITE_CONFIG_DOC_ID = 'landing';
 const SITE_ACTIVITIES_COLLECTION = 'siteActivities';
+const SITE_APPS_COLLECTION = 'siteApps';
 const ADMIN_USERS_COLLECTION = 'adminUsers';
+
+export const DEFAULT_APP_FALLBACK_MAP: Record<string, string> = {
+  'app-approval-portal': approvalDeskImg,
+  'app-audit': auditControlImg,
+};
 
 function clampString(value: unknown, maxLen: number, fallback = ''): string {
   const str = typeof value === 'string' ? value.trim() : fallback;
@@ -127,6 +137,24 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
       SITE_FIELD_LIMITS.announcementText,
       DEFAULT_SITE_CONFIG.announcementText
     ),
+    announcementEnabled:
+      typeof raw.announcementEnabled === 'boolean'
+        ? raw.announcementEnabled
+        : clampString(raw.announcementText, SITE_FIELD_LIMITS.announcementText, '').length > 0,
+    announcementLabel: clampString(
+      raw.announcementLabel,
+      SITE_FIELD_LIMITS.announcementLabel,
+      DEFAULT_SITE_CONFIG.announcementLabel
+    ),
+    announcementUrl: (() => {
+      const rawUrl = clampString(raw.announcementUrl, SITE_FIELD_LIMITS.announcementUrl, '');
+      return rawUrl ? safeExternalUrl(rawUrl) || '' : '';
+    })(),
+    announcementLinkLabel: clampString(
+      raw.announcementLinkLabel,
+      SITE_FIELD_LIMITS.announcementLinkLabel,
+      DEFAULT_SITE_CONFIG.announcementLinkLabel
+    ),
     approvalPortal: sanitizePortalLink(raw.approvalPortal, DEFAULT_SITE_CONFIG.approvalPortal),
     auditPortal: sanitizePortalLink(raw.auditPortal, DEFAULT_SITE_CONFIG.auditPortal),
     metrics: sanitizeMetrics(raw.metrics, DEFAULT_SITE_CONFIG.metrics),
@@ -218,6 +246,9 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
   const auditImgErr = validateImageRefInput(config.auditImageUrl);
   if (auditImgErr) throw new Error(`Foto Audit: ${auditImgErr}`);
 
+  const announcementUrlErr = validatePortalUrlInput(config.announcementUrl);
+  if (announcementUrlErr) throw new Error(`Tautan Pengumuman: ${announcementUrlErr}`);
+
   const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
   const payload = {
     brandTitle: clampString(config.brandTitle, SITE_FIELD_LIMITS.brandTitle, DEFAULT_SITE_CONFIG.brandTitle) || DEFAULT_SITE_CONFIG.brandTitle,
@@ -242,6 +273,14 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
       ''
     ),
     announcementText: clampString(config.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
+    announcementEnabled: Boolean(config.announcementEnabled),
+    announcementLabel: clampString(config.announcementLabel, SITE_FIELD_LIMITS.announcementLabel, ''),
+    announcementUrl: config.announcementUrl.trim().slice(0, SITE_FIELD_LIMITS.announcementUrl),
+    announcementLinkLabel: clampString(
+      config.announcementLinkLabel,
+      SITE_FIELD_LIMITS.announcementLinkLabel,
+      ''
+    ),
     approvalPortal: {
       title: clampString(config.approvalPortal.title, SITE_FIELD_LIMITS.portalTitle, 'Approval Portal') || 'Approval Portal',
       description: clampString(config.approvalPortal.description, SITE_FIELD_LIMITS.portalDescription, ''),
@@ -431,6 +470,222 @@ export async function seedDefaultActivitiesToFirestore(): Promise<ActivitySlide[
       dateLabel: item.dateLabel,
       description: item.description,
       imageUrl: item.imageUrl,
+      order: item.order,
+      active: item.active,
+      isNew: true,
+    });
+    saved.push(res);
+  }
+  return saved;
+}
+
+// ------------------------------------------------------------------
+// Dynamic Internal Applications (/siteApps/{appId})
+// ------------------------------------------------------------------
+export function buildDefaultAppsFromConfig(config: SiteConfig): SiteAppItem[] {
+  return [
+    {
+      id: 'app-approval-portal',
+      title: config.approvalPortal.title || 'Approval Portal',
+      category: 'Persetujuan Dokumen',
+      description: config.approvalPortal.description,
+      url: config.approvalPortal.url,
+      buttonLabel: config.approvalPortal.buttonLabel || 'Buka Approval Portal',
+      imageUrl: config.approvalImageUrl || '',
+      openInNewTab: config.approvalPortal.openInNewTab,
+      order: 1,
+      active: config.approvalPortal.enabled,
+      fallbackAsset: approvalDeskImg,
+    },
+    {
+      id: 'app-audit',
+      title: config.auditPortal.title || 'Audit',
+      category: 'Audit & Kepatuhan',
+      description: config.auditPortal.description,
+      url: config.auditPortal.url,
+      buttonLabel: config.auditPortal.buttonLabel || 'Buka Portal Audit',
+      imageUrl: config.auditImageUrl || '',
+      openInNewTab: config.auditPortal.openInNewTab,
+      order: 2,
+      active: config.auditPortal.enabled,
+      fallbackAsset: auditControlImg,
+    },
+  ];
+}
+
+function mapAppDoc(id: string, data: Record<string, unknown>): SiteAppItem {
+  const rawUrl = clampString(data.url, SITE_FIELD_LIMITS.portalUrl, '');
+  return {
+    id: clampString(data.id, 128, id) || id,
+    title: clampString(data.title, SITE_FIELD_LIMITS.portalTitle, 'Aplikasi') || 'Aplikasi',
+    category: clampString(data.category, SITE_FIELD_LIMITS.appCategory, ''),
+    description: clampString(data.description, SITE_FIELD_LIMITS.portalDescription, ''),
+    url: rawUrl ? safeExternalUrl(rawUrl) || '' : '',
+    buttonLabel: clampString(data.buttonLabel, SITE_FIELD_LIMITS.portalButtonLabel, 'Buka Aplikasi') || 'Buka Aplikasi',
+    imageUrl: sanitizeImageRef(data.imageUrl, ''),
+    openInNewTab: data.openInNewTab !== false,
+    order: typeof data.order === 'number' ? data.order : 0,
+    active: data.active !== false,
+    createdAt: toDateOrNull(data.createdAt),
+    updatedAt: toDateOrNull(data.updatedAt),
+    updatedBy: clampString(data.updatedBy, 160, ''),
+    fallbackAsset: DEFAULT_APP_FALLBACK_MAP[id],
+  };
+}
+
+export async function fetchPublicApps(fallbackConfig: SiteConfig): Promise<{
+  apps: SiteAppItem[];
+  fromServer: boolean;
+}> {
+  try {
+    const q = query(
+      collection(db, SITE_APPS_COLLECTION),
+      where('active', '==', true),
+      limit(MAX_SITE_APPS)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      // Check if admin has explicitly seeded apps and turned them all off vs never seeded
+      const fallback = buildDefaultAppsFromConfig(fallbackConfig).filter((item) => item.active);
+      return { apps: fallback, fromServer: false };
+    }
+    const items = snap.docs
+      .map((d) => mapAppDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, MAX_SITE_APPS);
+    return { apps: items, fromServer: true };
+  } catch (error) {
+    console.warn('Unable to load siteApps, using default config portals:', error);
+    return {
+      apps: buildDefaultAppsFromConfig(fallbackConfig).filter((item) => item.active),
+      fromServer: false,
+    };
+  }
+}
+
+export async function fetchAllAppsForAdmin(): Promise<SiteAppItem[]> {
+  try {
+    const q = query(collection(db, SITE_APPS_COLLECTION), limit(MAX_SITE_APPS + 5));
+    const snap = await getDocs(q);
+    if (snap.empty) return [];
+    return snap.docs
+      .map((d) => mapAppDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, SITE_APPS_COLLECTION);
+  }
+}
+
+export async function saveSiteApp(
+  app: Omit<SiteAppItem, 'createdAt' | 'updatedAt' | 'updatedBy'> & { isNew?: boolean }
+): Promise<SiteAppItem> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Silakan masuk sebagai admin terlebih dahulu.');
+
+  const cleanTitle = clampString(app.title, SITE_FIELD_LIMITS.portalTitle, '');
+  if (!cleanTitle) throw new Error('Nama aplikasi wajib diisi.');
+
+  const urlErr = validatePortalUrlInput(app.url);
+  if (urlErr) throw new Error(`Tautan aplikasi: ${urlErr}`);
+
+  const imgErr = validateImageRefInput(app.imageUrl);
+  if (imgErr) throw new Error(`Foto aplikasi: ${imgErr}`);
+
+  const cleanId = app.id.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
+  const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
+  const order = Number.isFinite(app.order) ? Math.min(1000, Math.max(0, Math.round(app.order))) : 0;
+  const cleanCategory = clampString(app.category, SITE_FIELD_LIMITS.appCategory, '');
+  const cleanDesc = clampString(app.description, SITE_FIELD_LIMITS.portalDescription, '');
+  const cleanUrl = app.url.trim().slice(0, SITE_FIELD_LIMITS.portalUrl);
+  const cleanButton = clampString(app.buttonLabel, SITE_FIELD_LIMITS.portalButtonLabel, 'Buka Aplikasi') || 'Buka Aplikasi';
+  const cleanImage = app.imageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl);
+  const path = `${SITE_APPS_COLLECTION}/${cleanId}`;
+
+  try {
+    const docRef = doc(db, SITE_APPS_COLLECTION, cleanId);
+    const existing = app.isNew ? null : await getDoc(docRef);
+
+    if (existing && existing.exists()) {
+      await updateDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        category: cleanCategory,
+        description: cleanDesc,
+        url: cleanUrl,
+        buttonLabel: cleanButton,
+        imageUrl: cleanImage,
+        openInNewTab: Boolean(app.openInNewTab),
+        order,
+        active: Boolean(app.active),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } else {
+      const currentSnap = await getDocs(
+        query(collection(db, SITE_APPS_COLLECTION), limit(MAX_SITE_APPS + 1))
+      );
+      if (currentSnap.size >= MAX_SITE_APPS && !currentSnap.docs.some((d) => d.id === cleanId)) {
+        throw new Error(`Maksimal ${MAX_SITE_APPS} aplikasi.`);
+      }
+      await setDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        category: cleanCategory,
+        description: cleanDesc,
+        url: cleanUrl,
+        buttonLabel: cleanButton,
+        imageUrl: cleanImage,
+        openInNewTab: Boolean(app.openInNewTab),
+        order,
+        active: Boolean(app.active),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    }
+
+    return {
+      id: cleanId,
+      title: cleanTitle,
+      category: cleanCategory,
+      description: cleanDesc,
+      url: cleanUrl,
+      buttonLabel: cleanButton,
+      imageUrl: cleanImage,
+      openInNewTab: Boolean(app.openInNewTab),
+      order,
+      active: Boolean(app.active),
+      updatedAt: new Date(),
+      updatedBy,
+      fallbackAsset: DEFAULT_APP_FALLBACK_MAP[cleanId],
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteSiteApp(id: string): Promise<void> {
+  const path = `${SITE_APPS_COLLECTION}/${id}`;
+  try {
+    await deleteDoc(doc(db, SITE_APPS_COLLECTION, id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDefaultAppsFromConfig(config: SiteConfig): Promise<SiteAppItem[]> {
+  const defaults = buildDefaultAppsFromConfig(config);
+  const saved: SiteAppItem[] = [];
+  for (const item of defaults) {
+    const res = await saveSiteApp({
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      description: item.description,
+      url: item.url,
+      buttonLabel: item.buttonLabel,
+      imageUrl: item.imageUrl,
+      openInNewTab: item.openInNewTab,
       order: item.order,
       active: item.active,
       isNew: true,

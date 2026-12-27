@@ -10,76 +10,76 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { ActivitySlide, PortalLinkConfig, SiteConfig } from '../types/site';
+import { ActivitySlide, SiteAppItem, SiteConfig } from '../types/site';
 import { safeExternalUrl } from '../utils/safeUrl';
 import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
 import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
 import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import { ResolvedImage } from './ResolvedImage';
 import { ActivitySlider } from './ActivitySlider';
+import { DEFAULT_APP_FALLBACK_MAP } from '../services/siteConfigService';
 
 interface LandingPageProps {
   config: SiteConfig;
+  apps: SiteAppItem[];
   activities: ActivitySlide[];
   isLoadingConfig: boolean;
 }
 
-interface PortalCardProps {
+interface AppCardProps {
   indexLabel: string;
-  portal: PortalLinkConfig;
-  imageRef: string;
-  defaultImageSrc: string;
-  imageAlt: string;
-  fallbackIcon: 'approval' | 'audit';
-  categoryLabel: string;
+  app: SiteAppItem;
+  isLoadingImage?: boolean;
 }
 
-const PortalCard: React.FC<PortalCardProps> = ({
+const AppCard: React.FC<AppCardProps> = ({
   indexLabel,
-  portal,
-  imageRef,
-  defaultImageSrc,
-  imageAlt,
-  fallbackIcon,
-  categoryLabel,
+  app,
+  isLoadingImage = false,
 }) => {
-  const validUrl = safeExternalUrl(portal.url);
-  const isAvailable = portal.enabled && Boolean(validUrl);
-  const Icon = fallbackIcon === 'approval' ? FileCheck2 : ClipboardCheck;
+  const validUrl = safeExternalUrl(app.url);
+  const isAvailable = app.active && Boolean(validUrl);
+  const isAudit = app.id.includes('audit') || app.title.toLowerCase().includes('audit');
+  const Icon = isAudit ? ClipboardCheck : FileCheck2;
+  const fallbackSrc =
+    app.fallbackAsset ||
+    DEFAULT_APP_FALLBACK_MAP[app.id] ||
+    (isAudit ? auditControlImg : approvalDeskImg);
 
   return (
     <article className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0B1426]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         <ResolvedImage
-          imageRef={imageRef}
-          fallbackSrc={defaultImageSrc}
-          alt={imageAlt}
+          imageRef={app.imageUrl}
+          fallbackSrc={fallbackSrc}
+          alt={app.title}
+          isLoading={isLoadingImage}
           className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
           fallbackNode={
             <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#0B1426] text-white/85 px-6 text-center">
               <Icon className="w-10 h-10 text-[#EAB308]" />
-              <span className="font-display text-lg font-semibold tracking-tight">{portal.title}</span>
+              <span className="font-display text-lg font-semibold tracking-tight">{app.title}</span>
             </div>
           }
         />
-        <div
-          className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/60 via-transparent to-transparent pointer-events-none"
-          aria-hidden="true"
-        />
+        {!isLoadingImage && (
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/60 via-transparent to-transparent pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-6 sm:p-8">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span className="font-mono tabular-nums text-[#C8102E] font-medium">{indexLabel}</span>
-          <span aria-hidden="true">·</span>
-          <span>{categoryLabel}</span>
-          {!portal.enabled && (
+          {app.category && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-amber-700 font-medium">Pemeliharaan</span>
+              <span>{app.category}</span>
             </>
           )}
-          {portal.enabled && !validUrl && (
+          {!validUrl && (
             <>
               <span aria-hidden="true">·</span>
               <span className="text-slate-500">Belum dihubungkan</span>
@@ -87,23 +87,23 @@ const PortalCard: React.FC<PortalCardProps> = ({
           )}
         </div>
 
-        <h3 className="mt-2.5 font-display text-2xl font-bold text-[#0B1426] tracking-tight">
-          {portal.title}
+        <h3 className="mt-2.5 font-display text-xl sm:text-2xl font-bold text-[#0B1426] tracking-tight">
+          {app.title}
         </h3>
 
         <p className="mt-3 text-[15px] text-slate-600 leading-relaxed flex-1">
-          {portal.description || 'Akses aplikasi kerja resmi PT. SKS Listrik Kalimantan.'}
+          {app.description || 'Akses aplikasi kerja resmi PT. SKS Listrik Kalimantan.'}
         </p>
 
         <div className="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
           {isAvailable && validUrl ? (
             <a
               href={validUrl}
-              target={portal.openInNewTab ? '_blank' : '_self'}
-              rel={portal.openInNewTab ? 'noopener noreferrer' : undefined}
+              target={app.openInNewTab ? '_blank' : '_self'}
+              rel={app.openInNewTab ? 'noopener noreferrer' : undefined}
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] text-white text-sm font-semibold hover:bg-[#172540] transition-colors whitespace-nowrap shrink-0"
             >
-              <span>{portal.buttonLabel}</span>
+              <span>{app.buttonLabel || 'Buka Aplikasi'}</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />
             </a>
           ) : (
@@ -112,9 +112,7 @@ const PortalCard: React.FC<PortalCardProps> = ({
               disabled
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-500 text-sm font-medium cursor-not-allowed whitespace-nowrap shrink-0"
             >
-              <span>
-                {!portal.enabled ? 'Sedang dalam pemeliharaan' : 'Tautan belum diatur admin'}
-              </span>
+              <span>Tautan belum diatur admin</span>
             </button>
           )}
 
@@ -131,6 +129,7 @@ const PortalCard: React.FC<PortalCardProps> = ({
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   config,
+  apps,
   activities,
   isLoadingConfig,
 }) => {
@@ -206,14 +205,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         )}
       </header>
 
-      {/* Optional Corporate Announcement Strip */}
-      {config.announcementText.trim().length > 0 && (
-        <div className="bg-[#0B1426] text-white border-b border-[#172540]">
-          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-2.5 text-xs sm:text-sm text-center text-slate-100 tracking-[0.01em]">
-            {config.announcementText}
+      {/* Optional Corporate Announcement / Agenda Strip */}
+      {config.announcementEnabled && config.announcementText.trim().length > 0 && (() => {
+        const annHref = safeExternalUrl(config.announcementUrl);
+        return (
+          <div className="bg-[#0B1426] text-white border-b border-[#172540]">
+            <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-center text-slate-100 tracking-[0.01em]">
+              {config.announcementLabel.trim() && (
+                <span className="font-mono text-[11px] font-semibold text-[#EAB308] uppercase tracking-wider shrink-0">
+                  {config.announcementLabel.trim()}
+                </span>
+              )}
+              <span>{config.announcementText.trim()}</span>
+              {annHref && (
+                <a
+                  href={annHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#EAB308] hover:text-amber-300 underline underline-offset-4 decoration-[#EAB308]/50 hover:decoration-amber-300 whitespace-nowrap shrink-0"
+                >
+                  <span>{config.announcementLinkLabel.trim() || 'Lihat Detail'}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <main className="flex-1">
         {/* Hero Section */}
@@ -269,11 +287,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Right Hero Media Column */}
               <div className="lg:col-span-6 flex">
-                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-[#0B1426] border border-slate-200">
+                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
                   <ResolvedImage
                     imageRef={config.heroImageUrl}
                     fallbackSrc={heroPlantImg}
                     alt={config.heroCaption || config.companyName}
+                    isLoading={isLoadingConfig}
                     className="w-full h-full lg:h-full object-cover"
                     fallbackNode={
                       <div className="w-full h-full flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#060C18] p-8 text-center">
@@ -293,21 +312,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     }
                   />
 
-                  <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/80 via-[#0B1426]/15 to-transparent pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  {config.heroCaption && (
-                    <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-medium text-[#EAB308] tracking-[0.01em]">
-                          {config.companyName}
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold text-white tracking-[0.01em]">
-                          {config.heroCaption}
-                        </p>
-                      </div>
-                    </div>
+                  {!isLoadingConfig && (
+                    <>
+                      <div
+                        className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/80 via-[#0B1426]/15 to-transparent pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      {config.heroCaption && (
+                        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-4">
+                          <div>
+                            <p className="text-xs font-medium text-[#EAB308] tracking-[0.01em]">
+                              {config.companyName}
+                            </p>
+                            <p className="mt-0.5 text-sm font-semibold text-white tracking-[0.01em]">
+                              {config.heroCaption}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -315,7 +338,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* Primary Portal Menu Section: 01. Approval Portal & 02. Audit */}
+        {/* Dynamic Employee Applications Section */}
         <section id="aplikasi" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20 scroll-mt-16">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
             <div className="max-w-xl">
@@ -333,26 +356,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-            <PortalCard
-              indexLabel="01"
-              portal={config.approvalPortal}
-              imageRef={config.approvalImageUrl}
-              defaultImageSrc={approvalDeskImg}
-              imageAlt="Aplikasi Approval Portal PT. SKS Listrik Kalimantan"
-              fallbackIcon="approval"
-              categoryLabel="Persetujuan Dokumen"
-            />
-            <PortalCard
-              indexLabel="02"
-              portal={config.auditPortal}
-              imageRef={config.auditImageUrl}
-              defaultImageSrc={auditControlImg}
-              imageAlt="Aplikasi Audit SMK2 PT. SKS Listrik Kalimantan"
-              fallbackIcon="audit"
-              categoryLabel="Audit & Kepatuhan"
-            />
-          </div>
+          {isLoadingConfig ? (
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                >
+                  <div className="aspect-[4/3] w-full bg-slate-100" aria-hidden="true" />
+                  <div className="p-6 sm:p-8 h-[210px]" aria-hidden="true" />
+                </div>
+              ))}
+            </div>
+          ) : apps.length === 0 ? (
+            <div className="mt-8 py-12 px-6 text-center bg-white border border-slate-200 rounded-xl text-sm text-slate-500">
+              Belum ada aplikasi aktif saat ini.
+            </div>
+          ) : (
+            <div
+              className={`mt-8 grid grid-cols-1 gap-6 lg:gap-8 ${
+                apps.length === 1
+                  ? 'max-w-2xl'
+                  : apps.length >= 3
+                    ? 'md:grid-cols-2 lg:grid-cols-3'
+                    : 'md:grid-cols-2'
+              }`}
+            >
+              {apps.map((app, idx) => (
+                <AppCard
+                  key={app.id}
+                  indexLabel={String(idx + 1).padStart(2, '0')}
+                  app={app}
+                  isLoadingImage={isLoadingConfig}
+                />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Activity Photo Slider Section */}
@@ -360,6 +399,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           title={config.activitiesSectionTitle}
           subtitle={config.activitiesSectionSubtitle}
           slides={activities}
+          isLoading={isLoadingConfig}
         />
 
         {/* Corporate Facts Strip & Governance Profile */}
@@ -472,36 +512,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="md:col-span-4">
               <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Aplikasi &amp; Portal</h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li>
-                  {config.approvalPortal.enabled && safeExternalUrl(config.approvalPortal.url) ? (
-                    <a
-                      href={safeExternalUrl(config.approvalPortal.url)}
-                      target={config.approvalPortal.openInNewTab ? '_blank' : '_self'}
-                      rel={config.approvalPortal.openInNewTab ? 'noopener noreferrer' : undefined}
-                      className="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
-                    >
-                      <span>{config.approvalPortal.title}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                  ) : (
-                    <span className="text-slate-500">{config.approvalPortal.title}</span>
-                  )}
-                </li>
-                <li>
-                  {config.auditPortal.enabled && safeExternalUrl(config.auditPortal.url) ? (
-                    <a
-                      href={safeExternalUrl(config.auditPortal.url)}
-                      target={config.auditPortal.openInNewTab ? '_blank' : '_self'}
-                      rel={config.auditPortal.openInNewTab ? 'noopener noreferrer' : undefined}
-                      className="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
-                    >
-                      <span>{config.auditPortal.title}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                  ) : (
-                    <span className="text-slate-500">{config.auditPortal.title}</span>
-                  )}
-                </li>
+                {apps.slice(0, 6).map((app) => {
+                  const href = safeExternalUrl(app.url);
+                  return (
+                    <li key={app.id}>
+                      {href ? (
+                        <a
+                          href={href}
+                          target={app.openInNewTab ? '_blank' : '_self'}
+                          rel={app.openInNewTab ? 'noopener noreferrer' : undefined}
+                          className="text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                        >
+                          <span>{app.title}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-500">{app.title}</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>

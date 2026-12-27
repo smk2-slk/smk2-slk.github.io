@@ -9,12 +9,14 @@ import { initAuthListener, signOutAdmin, testConnection } from './lib/firebase';
 import {
   checkIsAuthorizedAdmin,
   fetchPublicActivities,
+  fetchPublicApps,
   fetchSiteConfig,
 } from './services/siteConfigService';
 import {
   ActivitySlide,
   DEFAULT_ACTIVITIES,
   DEFAULT_SITE_CONFIG,
+  SiteAppItem,
   SiteConfig,
   ToastMessage,
 } from './types/site';
@@ -29,6 +31,7 @@ function readRouteFromHash(): RouteView {
 const AppShell: React.FC = () => {
   const [route, setRoute] = useState<RouteView>(readRouteFromHash);
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
+  const [apps, setApps] = useState<SiteAppItem[]>([]);
   const [activities, setActivities] = useState<ActivitySlide[]>(DEFAULT_ACTIVITIES);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
 
@@ -56,15 +59,17 @@ const AppShell: React.FC = () => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  // Load landing config & published activity slides once on boot
+  // Load landing config, dynamic apps & published activity slides once on boot
   useEffect(() => {
     let active = true;
     void testConnection();
     Promise.all([fetchSiteConfig(), fetchPublicActivities()])
-      .then(([{ config: loaded }, { activities: loadedActs }]) => {
+      .then(async ([{ config: loaded }, { activities: loadedActs }]) => {
+        const { apps: loadedApps } = await fetchPublicApps(loaded);
         if (!active) return;
         setConfig(loaded);
         setActivities(loadedActs);
+        setApps(loadedApps);
       })
       .finally(() => {
         if (active) setIsLoadingConfig(false);
@@ -172,8 +177,10 @@ const AppShell: React.FC = () => {
           currentUser={currentUser}
           isOwner={isOwner}
           config={config}
+          apps={apps}
           activities={activities}
           onConfigSaved={setConfig}
+          onAppsChanged={setApps}
           onActivitiesChanged={setActivities}
           onBackToSite={navigateToSite}
           onSignOut={() => void handleSignOut()}
@@ -188,6 +195,7 @@ const AppShell: React.FC = () => {
     <>
       <LandingPage
         config={config}
+        apps={apps}
         activities={activities}
         isLoadingConfig={isLoadingConfig}
       />

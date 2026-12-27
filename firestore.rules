@@ -129,7 +129,8 @@ service cloud.firestore {
           'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
           'activitiesSectionTitle', 'activitiesSectionSubtitle',
-          'announcementText', 'approvalPortal', 'auditPortal',
+          'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
+          'approvalPortal', 'auditPortal',
           'metrics', 'governanceTitle', 'governanceBody',
           'contactEmail', 'contactAddress', 'footerNote',
           'updatedAt', 'updatedBy'
@@ -148,6 +149,10 @@ service cloud.firestore {
         && data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100
         && data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240
         && data.announcementText is string && data.announcementText.size() <= 240
+        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
+        && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
+        && (!('announcementUrl' in data) || isSafeWebUrl(data.announcementUrl, 600))
+        && (!('announcementLinkLabel' in data) || (data.announcementLinkLabel is string && data.announcementLinkLabel.size() <= 40))
         && isValidPortalLink(data.approvalPortal)
         && isValidPortalLink(data.auditPortal)
         && isValidMetricsList(data.metrics)
@@ -174,6 +179,32 @@ service cloud.firestore {
         && data.dateLabel is string && data.dateLabel.size() <= 60
         && data.description is string && data.description.size() <= 320
         && isSafeImageRef(data.imageUrl, 600)
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSiteApp(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'description', 'url',
+          'buttonLabel', 'imageUrl', 'openInNewTab',
+          'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'description', 'url',
+          'buttonLabel', 'imageUrl', 'openInNewTab',
+          'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.category is string && data.category.size() <= 48
+        && data.description is string && data.description.size() <= 320
+        && isSafeWebUrl(data.url, 600)
+        && data.buttonLabel is string && data.buttonLabel.size() >= 1 && data.buttonLabel.size() <= 48
+        && isSafeImageRef(data.imageUrl, 600)
+        && data.openInNewTab is bool
         && data.order is number && data.order >= 0 && data.order <= 1000
         && data.active is bool
         && data.createdAt is timestamp
@@ -255,6 +286,32 @@ service cloud.firestore {
         && isAdmin();
 
       allow delete: if isValidId(activityId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /siteApps/{appId} — Dynamic Internal Application Cards
+    // ------------------------------------------------------------------
+    match /siteApps/{appId} {
+      allow get: if isValidId(appId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(appId)
+        && isVerified()
+        && isValidSiteApp(incoming())
+        && incoming().id == appId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(appId)
+        && isVerified()
+        && isValidSiteApp(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(appId) && isVerified() && isAdmin();
     }
 
     // ------------------------------------------------------------------

@@ -32,6 +32,24 @@ export interface ActivitySlide {
   fallbackAsset?: string;
 }
 
+export interface SiteAppItem {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  url: string;
+  buttonLabel: string;
+  imageUrl: string;
+  openInNewTab: boolean;
+  order: number;
+  active: boolean;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+  updatedBy?: string;
+  /** Bundled fallback image used when imageUrl is empty on default apps */
+  fallbackAsset?: string;
+}
+
 export interface SiteConfig {
   brandTitle: string;
   companyName: string;
@@ -47,6 +65,10 @@ export interface SiteConfig {
   activitiesSectionTitle: string;
   activitiesSectionSubtitle: string;
   announcementText: string;
+  announcementEnabled: boolean;
+  announcementLabel: string;
+  announcementUrl: string;
+  announcementLinkLabel: string;
   approvalPortal: PortalLinkConfig;
   auditPortal: PortalLinkConfig;
   metrics: SiteMetricConfig[];
@@ -80,6 +102,8 @@ export interface ToastMessage {
 export const OWNER_ADMIN_EMAILS = ['smk2.slk@gmail.com', 'miqbalsyachjaya@gmail.com'] as const;
 
 export const MAX_ACTIVITY_SLIDES = 10;
+
+export const MAX_SITE_APPS = 12;
 
 export function isOwnerAdminEmail(email?: string | null): boolean {
   if (!email) return false;
@@ -155,6 +179,10 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   activitiesSectionSubtitle:
     'Rangkaian kegiatan keselamatan ketenagalistrikan, inspeksi teknis, dan evaluasi kepatuhan yang telah dilaksanakan di unit IPP3 Kalteng–1.',
   announcementText: '',
+  announcementEnabled: false,
+  announcementLabel: 'Info Penting',
+  announcementUrl: '',
+  announcementLinkLabel: 'Lihat Detail',
   approvalPortal: {
     title: 'Approval Portal',
     description:
@@ -205,6 +233,10 @@ export const SITE_FIELD_LIMITS = {
   activityDateLabel: 60,
   activityDescription: 320,
   announcementText: 240,
+  announcementLabel: 40,
+  announcementUrl: 600,
+  announcementLinkLabel: 40,
+  appCategory: 48,
   portalTitle: 80,
   portalDescription: 320,
   portalUrl: 600,
