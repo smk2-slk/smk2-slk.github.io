@@ -30,6 +30,9 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -39,11 +42,15 @@ jobs:
       - name: Build production bundle
         run: bun run build
 
-      - name: Add SPA fallback (404.html)
-        run: cp dist/index.html dist/404.html
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
+      - name: Prepare GitHub Pages output (404, CNAME, .nojekyll)
+        run: |
+          cp dist/index.html dist/404.html
+          printf 'smk2-slk.web.id\n' > dist/CNAME
+          touch dist/.nojekyll
+          if grep -q '/src/main.tsx' dist/index.html; then
+            echo "ERROR: dist/index.html still references /src/main.tsx"
+            exit 1
+          fi
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
