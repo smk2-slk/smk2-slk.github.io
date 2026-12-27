@@ -128,12 +128,6 @@ const AppShell: React.FC = () => {
     };
   }, [authReady, currentUser]);
 
-  const navigateToAdmin = useCallback(() => {
-    window.location.hash = '#admin';
-    setRoute('admin');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
   const navigateToSite = useCallback(() => {
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -196,7 +190,6 @@ const AppShell: React.FC = () => {
         config={config}
         activities={activities}
         isLoadingConfig={isLoadingConfig}
-        onOpenAdmin={navigateToAdmin}
       />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>

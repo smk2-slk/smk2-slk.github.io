@@ -22,7 +22,6 @@ interface LandingPageProps {
   config: SiteConfig;
   activities: ActivitySlide[];
   isLoadingConfig: boolean;
-  onOpenAdmin: () => void;
 }
 
 interface PortalCardProps {
@@ -134,7 +133,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   config,
   activities,
   isLoadingConfig,
-  onOpenAdmin,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -176,25 +174,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Panel Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-              aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
+          {/* Mobile menu toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
 
         {/* Mobile navigation drawer */}
@@ -512,15 +501,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   ) : (
                     <span className="text-slate-500">{config.auditPortal.title}</span>
                   )}
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenAdmin}
-                    className="text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    Pengaturan Website (Admin)
-                  </button>
                 </li>
               </ul>
             </div>
