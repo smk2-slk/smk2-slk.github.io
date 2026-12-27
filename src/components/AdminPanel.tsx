@@ -31,6 +31,7 @@ import {
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_SITE_CONFIG,
+  MAX_ACTIVITY_SLIDES,
   OWNER_ADMIN_EMAILS,
   SITE_FIELD_LIMITS,
   SiteConfig,
@@ -428,6 +429,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const openAddActivityForm = () => {
+    if (adminActivities.length >= MAX_ACTIVITY_SLIDES) {
+      setActivityError(
+        `Maksimal ${MAX_ACTIVITY_SLIDES} foto kegiatan. Hapus salah satu slide untuk menambah kegiatan baru.`
+      );
+      return;
+    }
     const nextOrder =
       adminActivities.length > 0 ? Math.max(...adminActivities.map((a) => a.order)) + 1 : 1;
     setEditingActivityId(null);
@@ -485,6 +492,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const imgErr = validateImageRefInput(actImageUrl);
     if (imgErr) {
       setActivityError(imgErr);
+      return;
+    }
+    if (!editingActivityId && adminActivities.length >= MAX_ACTIVITY_SLIDES) {
+      setActivityError(
+        `Maksimal ${MAX_ACTIVITY_SLIDES} foto kegiatan. Hapus salah satu slide terlebih dahulu.`
+      );
       return;
     }
 
@@ -1077,7 +1090,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Slide Foto Kegiatan
                   </h2>
                   <p className="mt-0.5 text-sm text-slate-600">
-                    Kelola foto kegiatan yang dapat digeser pada bagian Galeri Kegiatan di halaman depan.
+                    Kelola foto kegiatan yang dapat digeser pada halaman depan (maksimal{' '}
+                    <span className="font-semibold text-[#0B1426]">{MAX_ACTIVITY_SLIDES} kegiatan</span>).{' '}
+                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                      [{adminActivities.length} / {MAX_ACTIVITY_SLIDES}]
+                    </span>
                   </p>
                 </div>
 
@@ -1095,11 +1112,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   )}
                   <button
                     type="button"
+                    disabled={adminActivities.length >= MAX_ACTIVITY_SLIDES}
                     onClick={openAddActivityForm}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    title={
+                      adminActivities.length >= MAX_ACTIVITY_SLIDES
+                        ? `Batas maksimal ${MAX_ACTIVITY_SLIDES} kegiatan tercapai`
+                        : 'Tambah kegiatan baru'
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Tambah Kegiatan</span>
+                    <span>
+                      {adminActivities.length >= MAX_ACTIVITY_SLIDES
+                        ? `Maks. ${MAX_ACTIVITY_SLIDES} Kegiatan`
+                        : 'Tambah Kegiatan'}
+                    </span>
                   </button>
                 </div>
               </div>

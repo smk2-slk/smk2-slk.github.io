@@ -93,7 +93,7 @@ const PortalCard: React.FC<PortalCardProps> = ({
         </h3>
 
         <p className="mt-3 text-[15px] text-slate-600 leading-relaxed flex-1">
-          {portal.description || 'Akses layanan resmi PT. SKS Listrik Kalimantan.'}
+          {portal.description || 'Akses aplikasi kerja resmi PT. SKS Listrik Kalimantan.'}
         </p>
 
         <div className="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
@@ -140,7 +140,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const navItems = [
     { label: 'Beranda', href: '#beranda' },
-    { label: 'Layanan', href: '#layanan' },
+    { label: 'Aplikasi', href: '#aplikasi' },
     { label: 'Kegiatan', href: '#kegiatan' },
     { label: 'Profil', href: '#profil' },
     { label: 'Kontak', href: '#kontak' },
@@ -262,7 +262,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <div className="mt-8 flex flex-wrap items-center gap-5">
                   <a
-                    href="#layanan"
+                    href="#aplikasi"
                     className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                   >
                     <span>{config.heroCtaLabel}</span>
@@ -327,20 +327,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* Primary Portal Menu Section: 01. Approval Portal & 02. Audit */}
-        <section id="layanan" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20 scroll-mt-16">
+        <section id="aplikasi" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20 scroll-mt-16">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
             <div className="max-w-xl">
               <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-                Layanan Utama
+                Aplikasi Internal
               </p>
               <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                Pilih Portal Operasional SMK2
+                Aplikasi &amp; Alat Bantu Kerja Karyawan
               </h2>
             </div>
             <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
               {isLoadingConfig
-                ? 'Memuat tautan portal terbaru...'
-                : 'Gunakan salah satu menu di bawah untuk menuju sistem tujuan sesuai kebutuhan Anda.'}
+                ? 'Memuat daftar aplikasi terbaru...'
+                : 'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.'}
             </p>
           </div>
 
@@ -350,7 +350,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               portal={config.approvalPortal}
               imageRef={config.approvalImageUrl}
               defaultImageSrc={approvalDeskImg}
-              imageAlt="Layanan Approval Portal PT. SKS Listrik Kalimantan"
+              imageAlt="Aplikasi Approval Portal PT. SKS Listrik Kalimantan"
               fallbackIcon="approval"
               categoryLabel="Persetujuan Dokumen"
             />
@@ -359,7 +359,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               portal={config.auditPortal}
               imageRef={config.auditImageUrl}
               defaultImageSrc={auditControlImg}
-              imageAlt="Layanan Audit SMK2 PT. SKS Listrik Kalimantan"
+              imageAlt="Aplikasi Audit SMK2 PT. SKS Listrik Kalimantan"
               fallbackIcon="audit"
               categoryLabel="Audit & Kepatuhan"
             />
@@ -481,7 +481,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="md:col-span-4">
-              <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Layanan Portal</h3>
+              <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Aplikasi &amp; Portal</h3>
               <ul className="mt-4 space-y-2.5 text-sm">
                 <li>
                   {config.approvalPortal.enabled && safeExternalUrl(config.approvalPortal.url) ? (

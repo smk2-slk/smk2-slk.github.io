@@ -196,7 +196,7 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({ title, subtitle,
               {/* Clean Progress Indicators */}
               {count > 1 && (
                 <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-1.5" role="tablist" aria-label="Pilih foto">
+                  <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih foto">
                     {slides.map((slide, idx) => (
                       <button
                         key={slide.id}
@@ -207,14 +207,14 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({ title, subtitle,
                         onClick={() => setActiveIndex(idx)}
                         className={`h-1.5 rounded-full transition-all cursor-pointer ${
                           idx === activeIndex
-                            ? 'w-7 bg-[#0B1426]'
-                            : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                            ? 'w-6 bg-[#0B1426]'
+                            : 'w-2 bg-slate-300 hover:bg-slate-400'
                         }`}
                       />
                     ))}
                   </div>
 
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500 whitespace-nowrap shrink-0">
                     Geser atau klik panah
                   </span>
                 </div>
@@ -225,7 +225,11 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({ title, subtitle,
 
         {/* Thumbnail Strip for Quick Jump */}
         {count > 1 && (
-          <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+          <div
+            className={`mt-5 grid gap-3 ${
+              count <= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
+            }`}
+          >
             {slides.map((slide, idx) => {
               const isSelected = idx === activeIndex;
               return (

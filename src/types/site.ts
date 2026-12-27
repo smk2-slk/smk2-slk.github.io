@@ -79,6 +79,8 @@ export interface ToastMessage {
 
 export const OWNER_ADMIN_EMAILS = ['smk2.slk@gmail.com', 'miqbalsyachjaya@gmail.com'] as const;
 
+export const MAX_ACTIVITY_SLIDES = 10;
+
 export function isOwnerAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
@@ -143,8 +145,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroKicker: 'Sistem Manajemen Keselamatan Ketenagalistrikan',
   heroTitle: 'Portal Resmi SMK2 PT. SKS Listrik Kalimantan',
   heroSubtitle:
-    'Gerbang akses terpadu menuju layanan Approval Portal dan Audit keselamatan ketenagalistrikan untuk operasional IPP3 Kalteng–1 (2 × 100 MW) selaras standar Kementerian ESDM.',
-  heroCtaLabel: 'Akses Layanan Portal',
+    'Gerbang akses terpadu menuju aplikasi Approval Portal dan Audit sebagai alat bantu kerja karyawan untuk operasional IPP3 Kalteng–1 (2 × 100 MW) selaras standar Kementerian ESDM.',
+  heroCtaLabel: 'Akses Aplikasi',
   heroCaption: 'Pembangkit Listrik IPP3 Kalteng–1 · 2 × 100 MW',
   heroImageUrl: '',
   approvalImageUrl: '',
@@ -156,7 +158,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   approvalPortal: {
     title: 'Approval Portal',
     description:
-      'Layanan pengajuan, penelaahan dokumen, revisi bertahap, dan pengesahan persetujuan laporan SMK2 oleh pejabat berwenang.',
+      'Aplikasi bantu untuk pengajuan, penelaahan dokumen, revisi bertahap, dan pengesahan persetujuan laporan SMK2 oleh pejabat berwenang.',
     url: '',
     buttonLabel: 'Buka Approval Portal',
     openInNewTab: true,

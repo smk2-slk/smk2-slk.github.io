@@ -20,6 +20,7 @@ import {
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
+  MAX_ACTIVITY_SLIDES,
   PortalLinkConfig,
   SITE_FIELD_LIMITS,
   SiteConfig,
@@ -309,7 +310,7 @@ export async function fetchPublicActivities(): Promise<{
     const q = query(
       collection(db, SITE_ACTIVITIES_COLLECTION),
       where('active', '==', true),
-      limit(20)
+      limit(MAX_ACTIVITY_SLIDES)
     );
     const snap = await getDocs(q);
     if (snap.empty) {
@@ -317,7 +318,8 @@ export async function fetchPublicActivities(): Promise<{
     }
     const items = snap.docs
       .map((d) => mapActivityDoc(d.id, d.data() as Record<string, unknown>))
-      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, MAX_ACTIVITY_SLIDES);
     return { activities: items, fromServer: true };
   } catch (error) {
     console.warn('Unable to load activity slides, using default showcase:', error);
@@ -374,6 +376,12 @@ export async function saveActivitySlide(
         updatedBy,
       });
     } else {
+      const currentSnap = await getDocs(
+        query(collection(db, SITE_ACTIVITIES_COLLECTION), limit(MAX_ACTIVITY_SLIDES + 1))
+      );
+      if (currentSnap.size >= MAX_ACTIVITY_SLIDES && !currentSnap.docs.some((d) => d.id === cleanId)) {
+        throw new Error(`Maksimal ${MAX_ACTIVITY_SLIDES} foto kegiatan.`);
+      }
       await setDoc(docRef, {
         id: cleanId,
         title: cleanTitle,
