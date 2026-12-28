@@ -1,4 +1,5 @@
 import React from 'react';
+import { DEFAULT_ORGCHART_MEMBERS, OrgchartMembers } from '../types/site';
 
 type NodeTone =
   | 'navy'
@@ -78,70 +79,6 @@ const TONE_STYLES: Record<
   },
 };
 
-const PJBU: OrgNodeData = {
-  role: 'PJBU',
-  members: ['IKHLAS MAPPATUNRU', 'SUBHAN HASISI'],
-  tone: 'navy',
-};
-
-const PJK2: OrgNodeData = {
-  role: 'PJK2',
-  members: ['ANTON HIDAYAT', 'KARIYANTO DP'],
-  tone: 'blue',
-};
-
-const ADHOC: OrgNodeData = {
-  role: 'AD-HOC',
-  members: ['MAULANA MUHAMMAD', 'NAPOLIN SIREGAR'],
-  tone: 'emerald',
-};
-
-const AUDITOR: OrgNodeData = {
-  role: 'AUDITOR SMK2',
-  members: ['IRHAM F. RAMADHAN', 'NANANG KASIM'],
-  tone: 'amber',
-};
-
-const BOTTOM_UNITS: OrgNodeData[] = [
-  {
-    role: 'TEKNISI PENGAWAS K2',
-    members: [
-      'M. IQBAL SACHJAYA',
-      'DODI PURBA',
-      'NURHUDA SETA KURNIAWAN',
-      'IRFAN ALI',
-    ],
-    tone: 'teal',
-  },
-  {
-    role: 'ANALIS K2',
-    members: [
-      'BAGUS ADI PUTRA',
-      'PUMA MANGGALA VIRGA A.',
-      'LUQMAN HAKIM',
-      'ARIE MIFTHAUL RAKMAT',
-      'MACHFUD PRIYO',
-    ],
-    tone: 'indigo',
-  },
-  {
-    role: 'TIM TANGGAP DARURAT K2',
-    members: [
-      'I WAYAN MARIO P. NURYAWAN',
-      'IQBAL NOVIANSYAH',
-      'RIZALDY GUNAWAN',
-      'MATIUS NATA PAKPAHAN',
-      'BAGUS DRAJAT TRIMULYO',
-    ],
-    tone: 'crimson',
-  },
-  {
-    role: 'ADMINISTRATOR K2',
-    members: ['AGAM YUDHI ARIANDA', 'FATHUL RIZAL ARIYANTO'],
-    tone: 'slate',
-  },
-];
-
 const OrgCard: React.FC<{ node: OrgNodeData; className?: string }> = ({ node, className = '' }) => {
   const style = TONE_STYLES[node.tone];
   return (
@@ -154,9 +91,9 @@ const OrgCard: React.FC<{ node: OrgNodeData; className?: string }> = ({ node, cl
         {node.role}
       </div>
       <ul className={`bg-white divide-y ${style.divider}`}>
-        {node.members.map((name) => (
+        {node.members.map((name, idx) => (
           <li
-            key={name}
+            key={`${node.role}-${idx}`}
             className={`px-2.5 py-1.5 text-center text-[11px] font-semibold text-slate-800 tracking-[0.01em] leading-snug ${style.bodyBg}`}
           >
             {name}
@@ -167,12 +104,69 @@ const OrgCard: React.FC<{ node: OrgNodeData; className?: string }> = ({ node, cl
   );
 };
 
+function parseMembers(raw: string | undefined, fallback: string): string[] {
+  const source = typeof raw === 'string' ? raw : fallback;
+  const list = source
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  return list.length > 0 ? list : ['–'];
+}
+
 interface OrgchartDiagramProps {
   companyName: string;
   note?: string;
+  members?: OrgchartMembers;
 }
 
-export const OrgchartDiagram: React.FC<OrgchartDiagramProps> = ({ companyName, note }) => {
+export const OrgchartDiagram: React.FC<OrgchartDiagramProps> = ({
+  companyName,
+  note,
+  members = DEFAULT_ORGCHART_MEMBERS,
+}) => {
+  const pjbuNode: OrgNodeData = {
+    role: 'PJBU',
+    members: parseMembers(members.pjbu, DEFAULT_ORGCHART_MEMBERS.pjbu),
+    tone: 'navy',
+  };
+  const pjk2Node: OrgNodeData = {
+    role: 'PJK2',
+    members: parseMembers(members.pjk2, DEFAULT_ORGCHART_MEMBERS.pjk2),
+    tone: 'blue',
+  };
+  const adhocNode: OrgNodeData = {
+    role: 'AD-HOC',
+    members: parseMembers(members.adhoc, DEFAULT_ORGCHART_MEMBERS.adhoc),
+    tone: 'emerald',
+  };
+  const auditorNode: OrgNodeData = {
+    role: 'AUDITOR SMK2',
+    members: parseMembers(members.auditor, DEFAULT_ORGCHART_MEMBERS.auditor),
+    tone: 'amber',
+  };
+  const bottomUnits: OrgNodeData[] = [
+    {
+      role: 'TEKNISI PENGAWAS K2',
+      members: parseMembers(members.teknisi, DEFAULT_ORGCHART_MEMBERS.teknisi),
+      tone: 'teal',
+    },
+    {
+      role: 'ANALIS K2',
+      members: parseMembers(members.analis, DEFAULT_ORGCHART_MEMBERS.analis),
+      tone: 'indigo',
+    },
+    {
+      role: 'TIM TANGGAP DARURAT K2',
+      members: parseMembers(members.darurat, DEFAULT_ORGCHART_MEMBERS.darurat),
+      tone: 'crimson',
+    },
+    {
+      role: 'ADMINISTRATOR K2',
+      members: parseMembers(members.admin, DEFAULT_ORGCHART_MEMBERS.admin),
+      tone: 'slate',
+    },
+  ];
+
   return (
     <div className="w-full">
       {/* Diagram Heading */}
@@ -222,28 +216,28 @@ export const OrgchartDiagram: React.FC<OrgchartDiagramProps> = ({ companyName, n
 
             {/* PJBU */}
             <div className="absolute left-[330px] top-0 w-[260px] h-[96px] flex items-center z-10">
-              <OrgCard node={PJBU} className="w-full" />
+              <OrgCard node={pjbuNode} className="w-full" />
             </div>
 
             {/* PJK2 */}
             <div className="absolute left-[330px] top-[128px] w-[260px] h-[96px] flex items-center z-10">
-              <OrgCard node={PJK2} className="w-full" />
+              <OrgCard node={pjk2Node} className="w-full" />
             </div>
 
             {/* AD-HOC */}
             <div className="absolute left-[680px] top-[128px] w-[240px] h-[96px] flex items-center z-10">
-              <OrgCard node={ADHOC} className="w-full" />
+              <OrgCard node={adhocNode} className="w-full" />
             </div>
 
             {/* AUDITOR SMK2 */}
             <div className="absolute left-[680px] top-[256px] w-[240px] h-[96px] flex items-center z-10">
-              <OrgCard node={AUDITOR} className="w-full" />
+              <OrgCard node={auditorNode} className="w-full" />
             </div>
           </div>
 
           {/* 4 Bottom Operational Units */}
           <div className="grid grid-cols-4 gap-[20px]">
-            {BOTTOM_UNITS.map((unit) => (
+            {bottomUnits.map((unit) => (
               <OrgCard key={unit.role} node={unit} className="w-full h-full" />
             ))}
           </div>
@@ -253,18 +247,18 @@ export const OrgchartDiagram: React.FC<OrgchartDiagramProps> = ({ companyName, n
       {/* Tablet & Mobile Structured Layout (< lg) */}
       <div className="lg:hidden space-y-6">
         <div className="flex flex-col items-center">
-          <OrgCard node={PJBU} className="w-full max-w-sm" />
+          <OrgCard node={pjbuNode} className="w-full max-w-sm" />
           <div className="w-0.5 h-6 bg-slate-400" aria-hidden="true" />
-          <OrgCard node={PJK2} className="w-full max-w-sm" />
+          <OrgCard node={pjk2Node} className="w-full max-w-sm" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
-          <OrgCard node={ADHOC} />
-          <OrgCard node={AUDITOR} />
+          <OrgCard node={adhocNode} />
+          <OrgCard node={auditorNode} />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
-          {BOTTOM_UNITS.map((unit) => (
+          {bottomUnits.map((unit) => (
             <OrgCard key={unit.role} node={unit} />
           ))}
         </div>

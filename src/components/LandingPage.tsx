@@ -28,6 +28,7 @@ import auditControlImg from '../assets/images/portal_audit_inspection_1798353745
 import { ResolvedImage } from './ResolvedImage';
 import { ActivitySlider } from './ActivitySlider';
 import { OrgchartDiagram } from './OrgchartDiagram';
+import { LockedPdfPanel } from './LockedPdfPanel';
 import { DEFAULT_APP_FALLBACK_MAP } from '../services/siteConfigService';
 
 interface LandingPageProps {
@@ -168,13 +169,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const navItems = [
     { label: 'Beranda', href: '#beranda' },
+    { label: 'Visi & Misi', href: '#visi-misi' },
     { label: 'Orgchart', href: '#orgchart' },
     { label: 'Berita', href: '#berita' },
     { label: 'Pencapaian', href: '#pencapaian' },
-    { label: 'Aplikasi', href: '#aplikasi' },
     { label: 'Kegiatan', href: '#kegiatan' },
-    { label: 'Profil', href: '#profil' },
-    { label: 'Kontak', href: '#kontak' },
+    { label: 'Aplikasi', href: '#aplikasi' },
+    { label: 'Profil & Kontak', href: '#kontak' },
   ];
 
   return (
@@ -193,7 +194,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           {/* Zone 2: Clean single-line navigation links */}
           <nav
-            className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] xl:text-sm font-medium text-slate-600"
             aria-label="Navigasi utama"
           >
             {navItems.map((item) => (
@@ -372,8 +373,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
+        {/* Visi, Misi & Sasaran MK3/K2LE (Static Locked PDF) */}
+        <section id="visi-misi" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.02em]">
+                  <span className="text-[#C8102E]">Kebijakan Resmi</span>
+                  <span className="text-slate-300" aria-hidden="true">·</span>
+                  <span className="font-mono text-[#0B1426] font-medium">QOSHE 2026</span>
+                </div>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  Visi, Misi &amp; Sasaran MK3/K2LE
+                </h2>
+              </div>
+              <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+                Dokumen kebijakan terintegrasi resmi PT. SKS Listrik Kalimantan yang ditetapkan 01 Januari 2026 dan ditampilkan secara statis dalam mode hanya baca.
+              </p>
+            </div>
+
+            <div className="mt-8">
+              <LockedPdfPanel
+                pdfUrl="./assets/aistudio/QOSHE_2026_11a07f50.pdf"
+                title="Kebijakan & Sasaran QOSHE (MK3/K2LE) 2026"
+                documentMeta="Tumbang Kajuei, 01 Januari 2026"
+                defaultPage={2}
+                tabs={[
+                  {
+                    pageNumber: 2,
+                    label: 'Visi, Misi & Komitmen',
+                    caption: 'Kebijakan Mutu, K3, K2, Lingkungan & Energi (MK3/K2LE) — ID & EN',
+                  },
+                  {
+                    pageNumber: 1,
+                    label: 'Sasaran MK3/K2LE 2026',
+                    caption: 'Sasaran Tahunan Sistem Manajemen Terintegrasi PT. SKS Listrik Kalimantan',
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        </section>
+
         {/* 1. Orgchart Section */}
-        <section id="orgchart" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
+        <section id="orgchart" className="bg-white border-b border-slate-200 scroll-mt-16">
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-2xl">
@@ -431,6 +474,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <OrgchartDiagram
                   companyName={config.companyName}
                   note={config.orgchartNote}
+                  members={config.orgchartMembers}
                 />
               )}
             </div>
@@ -438,7 +482,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* 2. Berita Section */}
-        <section id="berita" className="bg-white border-b border-slate-200 scroll-mt-16">
+        <section id="berita" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-xl">
@@ -657,62 +701,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* Dynamic Employee Applications Section */}
-        <section id="aplikasi" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20 scroll-mt-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
-            <div className="max-w-xl">
-              <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-                Aplikasi Internal
-              </p>
-              <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                Aplikasi &amp; Alat Bantu Kerja Karyawan
-              </h2>
-            </div>
-            <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
-              {isLoadingConfig
-                ? 'Memuat daftar aplikasi terbaru...'
-                : 'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.'}
-            </p>
-          </div>
-
-          {isLoadingConfig ? (
-            <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-              {[0, 1].map((idx) => (
-                <div
-                  key={idx}
-                  className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-                >
-                  <div className="aspect-[4/3] w-full bg-slate-100" aria-hidden="true" />
-                  <div className="p-6 sm:p-8 h-[210px]" aria-hidden="true" />
-                </div>
-              ))}
-            </div>
-          ) : apps.length === 0 ? (
-            <div className="mt-8 py-12 px-6 text-center bg-white border border-slate-200 rounded-xl text-sm text-slate-500">
-              Belum ada aplikasi aktif saat ini.
-            </div>
-          ) : (
-            <div
-              className={`mt-8 grid grid-cols-1 gap-6 lg:gap-8 ${
-                apps.length === 1
-                  ? 'max-w-2xl'
-                  : apps.length >= 3
-                    ? 'md:grid-cols-2 lg:grid-cols-3'
-                    : 'md:grid-cols-2'
-              }`}
-            >
-              {apps.map((app, idx) => (
-                <AppCard
-                  key={app.id}
-                  indexLabel={String(idx + 1).padStart(2, '0')}
-                  app={app}
-                  isLoadingImage={isLoadingConfig}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
         {/* Activity Photo Slider Section */}
         <ActivitySlider
           title={config.activitiesSectionTitle}
@@ -721,62 +709,89 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           isLoading={isLoadingConfig}
         />
 
-        {/* Corporate Facts Strip & Governance Profile */}
-        <section id="profil" className="bg-[#F5F7FA] border-t border-slate-200 scroll-mt-16">
+        {/* Dynamic Employee Applications Section */}
+        <section id="aplikasi" className="bg-[#F5F7FA] border-t border-slate-200 scroll-mt-16">
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
-            {/* 4-Column Hairline Metrics Strip */}
-            {config.metrics.length > 0 && (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 pb-12 border-b border-slate-200">
-                {config.metrics.map((metric, idx) => (
-                  <div key={`${metric.label}-${idx}`}>
-                    <p className="font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tabular-nums tracking-tight">
-                      {metric.value}
-                    </p>
-                    <p className="mt-1.5 text-sm text-slate-600 leading-snug">{metric.label}</p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-xl">
+                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                  Aplikasi Internal
+                </p>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  Aplikasi &amp; Alat Bantu Kerja Karyawan
+                </h2>
+              </div>
+              <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+                {isLoadingConfig
+                  ? 'Memuat daftar aplikasi terbaru...'
+                  : 'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.'}
+              </p>
+            </div>
+
+            {isLoadingConfig ? (
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                  >
+                    <div className="aspect-[4/3] w-full bg-slate-100" aria-hidden="true" />
+                    <div className="p-6 sm:p-8 h-[210px]" aria-hidden="true" />
                   </div>
                 ))}
               </div>
+            ) : apps.length === 0 ? (
+              <div className="mt-8 py-12 px-6 text-center bg-white border border-slate-200 rounded-xl text-sm text-slate-500">
+                Belum ada aplikasi aktif saat ini.
+              </div>
+            ) : (
+              <div
+                className={`mt-8 grid grid-cols-1 gap-6 lg:gap-8 ${
+                  apps.length === 1
+                    ? 'max-w-2xl'
+                    : apps.length >= 3
+                      ? 'md:grid-cols-2 lg:grid-cols-3'
+                      : 'md:grid-cols-2'
+                }`}
+              >
+                {apps.map((app, idx) => (
+                  <AppCard
+                    key={app.id}
+                    indexLabel={String(idx + 1).padStart(2, '0')}
+                    app={app}
+                    isLoadingImage={isLoadingConfig}
+                  />
+                ))}
+              </div>
             )}
-
-            {/* Governance Statement */}
-            <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-              <div className="lg:col-span-5 flex flex-col items-start gap-4">
-                <img
-                  src="./assets/sks-logo.png"
-                  alt={config.companyName}
-                  className="h-12 sm:h-14 w-auto object-contain select-none"
-                  draggable={false}
-                />
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Profil Operasional</p>
-                  <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#0B1426] tracking-tight text-balance">
-                    {config.governanceTitle}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7">
-                <p className="text-[15px] text-slate-600 leading-[1.75]">
-                  {config.governanceBody}
-                </p>
-                <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
-                  <span>{config.companyName}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{config.facilityLabel}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Standar Keselamatan Ketenagalistrikan ESDM</span>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
       </main>
 
-      {/* Quiet Corporate Footer */}
+      {/* Merged Corporate Profile & Contact Footer (2 clean rows, no duplication) */}
       <footer id="kontak" className="bg-[#0B1426] text-slate-300 scroll-mt-16">
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 sm:py-14">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/10">
-            <div className="md:col-span-5">
+        <div id="profil" className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 sm:py-14 scroll-mt-16">
+          {/* Row 1: Operational Metrics Strip */}
+          {config.metrics.length > 0 && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-white/10">
+              {config.metrics.map((metric, idx) => (
+                <div key={`${metric.label}-${idx}`}>
+                  <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums tracking-tight">
+                    {metric.value}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-400 leading-snug">{metric.label}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Row 2: Unified Profile & Contact + Navigation + Apps */}
+          <div
+            className={`${
+              config.metrics.length > 0 ? 'pt-8' : ''
+            } grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 pb-8 border-b border-white/10`}
+          >
+            <div className="md:col-span-6">
               <div className="flex items-center gap-3">
                 <div className="bg-white rounded-md px-2 py-1 shrink-0">
                   <img
@@ -790,34 +805,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {config.companyName}
                 </span>
               </div>
-              {config.facilityLabel && (
-                <p className="mt-3 text-sm text-slate-400 flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#EAB308] shrink-0" />
-                  <span>{config.facilityLabel}</span>
-                </p>
-              )}
-              {config.contactAddress && (
-                <p className="mt-2 text-sm text-slate-400 flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-[#EAB308] shrink-0 mt-0.5" />
-                  <span>{config.contactAddress}</span>
-                </p>
-              )}
-              {config.contactEmail && (
-                <p className="mt-2 text-sm text-slate-400 flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-[#EAB308] shrink-0" />
-                  <a
-                    href={`mailto:${config.contactEmail}`}
-                    className="hover:text-white transition-colors"
-                  >
-                    {config.contactEmail}
-                  </a>
-                </p>
-              )}
+
+              <h2 className="mt-4 font-display text-lg font-bold text-white tracking-tight text-balance">
+                {config.governanceTitle}
+              </h2>
+              <p className="mt-2 text-sm text-slate-300 leading-relaxed max-w-xl">
+                {config.governanceBody}
+              </p>
+
+              <div className="mt-4 space-y-2 text-sm text-slate-400">
+                {config.facilityLabel && (
+                  <p className="flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#EAB308] shrink-0" />
+                    <span>{config.facilityLabel}</span>
+                  </p>
+                )}
+                {config.contactAddress && (
+                  <p className="flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-[#EAB308] shrink-0 mt-0.5" />
+                    <span>{config.contactAddress}</span>
+                  </p>
+                )}
+                {config.contactEmail && (
+                  <p className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-[#EAB308] shrink-0" />
+                    <a
+                      href={`mailto:${config.contactEmail}`}
+                      className="hover:text-white transition-colors"
+                    >
+                      {config.contactEmail}
+                    </a>
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="md:col-span-3">
               <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Navigasi</h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
+              <ul className="mt-4 space-y-2 text-sm">
                 {navItems.map((item) => (
                   <li key={item.href}>
                     <a href={item.href} className="text-slate-400 hover:text-white transition-colors">
@@ -828,9 +853,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </ul>
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <h3 className="text-xs font-semibold text-white tracking-[0.02em]">Aplikasi &amp; Portal</h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
+              <ul className="mt-4 space-y-2 text-sm">
                 {apps.slice(0, 6).map((app) => {
                   const href = safeExternalUrl(app.url);
                   return (

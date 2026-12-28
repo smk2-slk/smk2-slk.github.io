@@ -21,12 +21,14 @@ import {
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
+  DEFAULT_ORGCHART_MEMBERS,
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
   MAX_SITE_NEWS,
+  OrgchartMembers,
   PortalLinkConfig,
   SITE_FIELD_LIMITS,
   SiteAchievementItem,
@@ -97,6 +99,27 @@ function sanitizeMetrics(raw: unknown, fallback: SiteMetricConfig[]): SiteMetric
     }))
     .filter((item) => item.value.length > 0 || item.label.length > 0);
   return cleaned.length > 0 ? cleaned : fallback.map((m) => ({ ...m }));
+}
+
+function sanitizeOrgchartMembers(raw: unknown): OrgchartMembers {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const cleanRole = (key: keyof OrgchartMembers): string => {
+    const val = src[key];
+    if (typeof val !== 'string') return DEFAULT_ORGCHART_MEMBERS[key];
+    return val
+      .replace(/\r\n/g, '\n')
+      .slice(0, SITE_FIELD_LIMITS.orgchartMemberField);
+  };
+  return {
+    pjbu: cleanRole('pjbu'),
+    pjk2: cleanRole('pjk2'),
+    adhoc: cleanRole('adhoc'),
+    auditor: cleanRole('auditor'),
+    teknisi: cleanRole('teknisi'),
+    analis: cleanRole('analis'),
+    darurat: cleanRole('darurat'),
+    admin: cleanRole('admin'),
+  };
 }
 
 export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): SiteConfig {
@@ -183,6 +206,7 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
       SITE_FIELD_LIMITS.orgchartNote,
       DEFAULT_SITE_CONFIG.orgchartNote
     ),
+    orgchartMembers: sanitizeOrgchartMembers(raw.orgchartMembers),
     approvalPortal: sanitizePortalLink(raw.approvalPortal, DEFAULT_SITE_CONFIG.approvalPortal),
     auditPortal: sanitizePortalLink(raw.auditPortal, DEFAULT_SITE_CONFIG.auditPortal),
     metrics: sanitizeMetrics(raw.metrics, DEFAULT_SITE_CONFIG.metrics),
@@ -324,6 +348,16 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
     ),
     orgchartImageUrl: config.orgchartImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
     orgchartNote: clampString(config.orgchartNote, SITE_FIELD_LIMITS.orgchartNote, ''),
+    orgchartMembers: {
+      pjbu: config.orgchartMembers.pjbu.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      pjk2: config.orgchartMembers.pjk2.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      adhoc: config.orgchartMembers.adhoc.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      auditor: config.orgchartMembers.auditor.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      teknisi: config.orgchartMembers.teknisi.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      analis: config.orgchartMembers.analis.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      darurat: config.orgchartMembers.darurat.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+      admin: config.orgchartMembers.admin.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
+    },
     approvalPortal: {
       title: clampString(config.approvalPortal.title, SITE_FIELD_LIMITS.portalTitle, 'Approval Portal') || 'Approval Portal',
       description: clampString(config.approvalPortal.description, SITE_FIELD_LIMITS.portalDescription, ''),

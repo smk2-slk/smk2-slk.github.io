@@ -113,6 +113,20 @@ service cloud.firestore {
         && (metrics.size() < 4 || isValidMetricItem(metrics[3]));
     }
 
+    function isValidOrgchartMembers(m) {
+      return m is map
+        && m.keys().hasAll(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
+        && m.keys().hasOnly(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
+        && m.pjbu is string && m.pjbu.size() <= 400
+        && m.pjk2 is string && m.pjk2.size() <= 400
+        && m.adhoc is string && m.adhoc.size() <= 400
+        && m.auditor is string && m.auditor.size() <= 400
+        && m.teknisi is string && m.teknisi.size() <= 400
+        && m.analis is string && m.analis.size() <= 400
+        && m.darurat is string && m.darurat.size() <= 400
+        && m.admin is string && m.admin.size() <= 400;
+    }
+
     function isValidSiteConfig(data) {
       return data.keys().hasAll([
           'brandTitle', 'companyName', 'facilityLabel',
@@ -130,7 +144,7 @@ service cloud.firestore {
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
           'activitiesSectionTitle', 'activitiesSectionSubtitle',
           'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
-          'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote',
+          'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote', 'orgchartMembers',
           'approvalPortal', 'auditPortal',
           'metrics', 'governanceTitle', 'governanceBody',
           'contactEmail', 'contactAddress', 'footerNote',
@@ -159,6 +173,7 @@ service cloud.firestore {
         && (!('orgchartDescription' in data) || (data.orgchartDescription is string && data.orgchartDescription.size() <= 320))
         && (!('orgchartImageUrl' in data) || isSafeImageRef(data.orgchartImageUrl, 600))
         && (!('orgchartNote' in data) || (data.orgchartNote is string && data.orgchartNote.size() <= 120))
+        && (!('orgchartMembers' in data) || isValidOrgchartMembers(data.orgchartMembers))
         && isValidPortalLink(data.approvalPortal)
         && isValidPortalLink(data.auditPortal)
         && isValidMetricsList(data.metrics)

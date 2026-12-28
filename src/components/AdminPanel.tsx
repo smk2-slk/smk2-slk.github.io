@@ -33,11 +33,14 @@ import {
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
+  DEFAULT_ORGCHART_MEMBERS,
   DEFAULT_SITE_CONFIG,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
   MAX_SITE_NEWS,
+  ORGCHART_ROLES,
+  OrgchartRoleKey,
   OWNER_ADMIN_EMAILS,
   SITE_FIELD_LIMITS,
   SiteAchievementItem,
@@ -100,6 +103,7 @@ interface AdminPanelProps {
 function cloneConfig(src: SiteConfig): SiteConfig {
   return {
     ...src,
+    orgchartMembers: { ...DEFAULT_ORGCHART_MEMBERS, ...src.orgchartMembers },
     approvalPortal: { ...src.approvalPortal },
     auditPortal: { ...src.auditPortal },
     metrics: src.metrics.map((m) => ({ ...m })),
@@ -299,11 +303,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const actFileInputRef = useRef<HTMLInputElement | null>(null);
   const [deleteActTarget, setDeleteActTarget] = useState<ActivitySlide | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
-
-  // Orgchart custom image upload state
-  const [orgchartUploading, setOrgchartUploading] = useState(false);
-  const [orgchartUploadError, setOrgchartUploadError] = useState<string | null>(null);
-  const orgchartFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Corporate News admin state
   const [adminNews, setAdminNews] = useState<SiteNewsItem[]>(news);
@@ -519,6 +518,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         orgchartDescription: c.orgchartDescription,
         orgchartImageUrl: c.orgchartImageUrl,
         orgchartNote: c.orgchartNote,
+        orgchartMembers: c.orgchartMembers,
         metrics: c.metrics,
         governanceTitle: c.governanceTitle,
         governanceBody: c.governanceBody,
@@ -1020,28 +1020,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  // Orgchart image upload helper
-  const handleOrgchartFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setOrgchartUploadError(null);
-    setOrgchartUploading(true);
-    try {
-      const { ref } = await uploadSiteMedia('orgchart-main', file);
-      setDraft((prev) => ({ ...prev, orgchartImageUrl: ref }));
-      pushToast(
-        'Gambar orgchart diunggah',
-        'Klik Simpan Perubahan untuk menerapkan bagan baru ke halaman depan.',
-        'success'
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengunggah gambar orgchart.';
-      setOrgchartUploadError(msg);
-      pushToast('Gagal mengunggah', msg, 'critical');
-    } finally {
-      setOrgchartUploading(false);
-    }
+  // Orgchart per-role column editor helpers
+  const getOrgchartRoleLines = (roleKey: OrgchartRoleKey): string[] => {
+    const raw = draft.orgchartMembers?.[roleKey] ?? '';
+    return raw.length > 0 ? raw.split('\n') : [''];
+  };
+
+  const setOrgchartRoleLines = (roleKey: OrgchartRoleKey, lines: string[]) => {
+    const joined = lines.join('\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField);
+    setDraft((prev) => ({
+      ...prev,
+      orgchartMembers: {
+        ...prev.orgchartMembers,
+        [roleKey]: joined,
+      },
+    }));
+  };
+
+  const handleResetOrgchartMembers = () => {
+    setDraft((prev) => ({
+      ...prev,
+      orgchartImageUrl: '',
+      orgchartMembers: { ...DEFAULT_ORGCHART_MEMBERS },
+    }));
+    pushToast(
+      'Nama awal dipulihkan',
+      'Klik Simpan Perubahan untuk menerapkan ke halaman depan.',
+      'info'
+    );
   };
 
   // News CRUD helpers
@@ -1844,7 +1850,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   Pengaturan Struktur Organisasi (Orgchart)
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Ubah periode tahun berlaku, judul, dasar regulasi, atau unggah gambar bagan baru jika terjadi perubahan struktur. Klik{' '}
+                  Ubah periode tahun berlaku, judul, dasar regulasi, dan daftar nama pada setiap jabatan di bawah. Klik{' '}
                   <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> untuk menerapkan.
                 </p>
               </div>
@@ -1914,84 +1920,137 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            {/* 8 Role Column Editors */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#0B1426]">
-                    Bagan Struktur Organisasi
+                    Edit Nama Per Jabatan
                   </h2>
                   <p className="mt-0.5 text-sm text-slate-600">
-                    Saat dikosongkan, website menampilkan bagan resmi bawaan (PJBU, PJK2, Ad-Hoc, Auditor SMK2, dll.). Anda dapat mengunggah gambar bagan baru untuk menggantinya di periode mendatang.
+                    Bentuk bagan tetap mengikuti struktur resmi. Langsung ubah, tambah, atau hapus nama pada setiap kolom jabatan di bawah ini.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    ref={orgchartFileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => void handleOrgchartFileUpload(e)}
-                    className="hidden"
-                  />
+                <button
+                  type="button"
+                  onClick={handleResetOrgchartMembers}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Kembalikan Nama Awal</span>
+                </button>
+              </div>
+
+              {draft.orgchartImageUrl.trim() && (
+                <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+                    <span>
+                      Saat ini halaman depan masih memakai gambar bagan unggahan lama. Hapus tautan gambar lama agar perubahan nama kolom langsung tampil di halaman depan.
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    disabled={orgchartUploading}
-                    onClick={() => orgchartFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    onClick={() => setDraft((prev) => ({ ...prev, orgchartImageUrl: '' }))}
+                    className="px-3 py-1.5 rounded-md bg-amber-700 hover:bg-amber-800 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
                   >
-                    {orgchartUploading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="w-3.5 h-3.5" />
-                    )}
-                    <span>{orgchartUploading ? 'Mengunggah...' : 'Unggah Gambar Baru'}</span>
+                    Pakai Bagan Kolom
                   </button>
-                  {draft.orgchartImageUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setDraft((prev) => ({ ...prev, orgchartImageUrl: '' }))}
-                      className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap"
-                    >
-                      Pakai Bagan Bawaan
-                    </button>
-                  )}
                 </div>
-              </div>
+              )}
 
-              <div className="mt-4">
-                <input
-                  type="text"
-                  value={draft.orgchartImageUrl}
-                  maxLength={SITE_FIELD_LIMITS.imageUrl}
-                  onChange={(e) => {
-                    setOrgchartUploadError(null);
-                    setDraft((prev) => ({ ...prev, orgchartImageUrl: e.target.value }));
-                  }}
-                  placeholder="Opsional: tempel URL gambar orgchart https://..."
-                  className={`w-full h-9 px-3 text-xs font-mono border rounded-lg ${
-                    orgchartImgError ? 'border-red-400' : 'border-slate-300 focus:border-[#0B1426]'
-                  }`}
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {ORGCHART_ROLES.map((role) => {
+                  const lines = getOrgchartRoleLines(role.key);
+                  const rawLength = (draft.orgchartMembers?.[role.key] ?? '').length;
+                  const canAddMore = rawLength < SITE_FIELD_LIMITS.orgchartMemberField - 4;
+                  const filledCount = lines.filter((l) => l.trim().length > 0).length;
+
+                  return (
+                    <div
+                      key={role.key}
+                      className="flex flex-col border border-slate-200 rounded-lg overflow-hidden bg-slate-50/40"
+                    >
+                      <div
+                        className={`px-3 py-2.5 flex items-center justify-between gap-2 ${role.accentClass}`}
+                      >
+                        <span className="font-display text-xs font-bold tracking-[0.04em] leading-snug">
+                          {role.label}
+                        </span>
+                        <span className="font-mono text-[11px] opacity-85 tabular-nums shrink-0">
+                          {filledCount} org
+                        </span>
+                      </div>
+
+                      <div className="p-3 flex-1 flex flex-col gap-2">
+                        {lines.map((name, idx) => (
+                          <div key={`${role.key}-${idx}`} className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={name}
+                              onChange={(e) => {
+                                const next = [...lines];
+                                next[idx] = e.target.value.replace(/\n/g, ' ');
+                                setOrgchartRoleLines(role.key, next);
+                              }}
+                              placeholder="Nama lengkap..."
+                              aria-label={`${role.label} baris ${idx + 1}`}
+                              className="w-full min-w-0 h-8 px-2.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md focus:border-[#0B1426]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = lines.filter((_, i) => i !== idx);
+                                setOrgchartRoleLines(role.key, next.length > 0 ? next : ['']);
+                              }}
+                              disabled={lines.length === 1 && !lines[0].trim()}
+                              title="Hapus nama ini"
+                              aria-label={`Hapus ${name || `baris ${idx + 1}`} dari ${role.label}`}
+                              className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#C8102E] hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+
+                        <button
+                          type="button"
+                          disabled={!canAddMore}
+                          onClick={() => setOrgchartRoleLines(role.key, [...lines, ''])}
+                          className="mt-1 w-full h-8 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-semibold text-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Tambah Nama</span>
+                        </button>
+                        {!canAddMore && (
+                          <p className="text-[10px] text-[#C8102E]">
+                            Batas karakter kolom tercapai ({SITE_FIELD_LIMITS.orgchartMemberField}).
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Live Orgchart Preview */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                  Pratinjau Langsung Bagan
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Perubahan nama pada kolom di atas langsung terlihat di pratinjau berikut sebelum Anda menekan Simpan Perubahan.
+                </p>
+              </div>
+              <div className="mt-5 border border-slate-200 rounded-xl p-4 sm:p-6 bg-slate-50/50 overflow-x-auto">
+                <OrgchartDiagram
+                  companyName={draft.companyName}
+                  note={draft.orgchartNote}
+                  members={draft.orgchartMembers}
                 />
-                {(orgchartUploadError || orgchartImgError) && (
-                  <p className="mt-1.5 text-xs text-[#C8102E]">
-                    {orgchartUploadError || orgchartImgError}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-6 border border-slate-200 rounded-xl p-4 sm:p-6 bg-slate-50/50 overflow-x-auto">
-                {draft.orgchartImageUrl.trim() ? (
-                  <ResolvedImage
-                    imageRef={draft.orgchartImageUrl}
-                    alt="Pratinjau Orgchart"
-                    className="w-full max-h-[560px] object-contain mx-auto bg-white rounded-lg"
-                  />
-                ) : (
-                  <OrgchartDiagram
-                    companyName={draft.companyName}
-                    note={draft.orgchartNote}
-                  />
-                )}
               </div>
             </div>
           </div>

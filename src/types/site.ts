@@ -81,6 +81,45 @@ export interface SiteAchievementItem {
   updatedBy?: string;
 }
 
+export interface OrgchartMembers {
+  pjbu: string;
+  pjk2: string;
+  adhoc: string;
+  auditor: string;
+  teknisi: string;
+  analis: string;
+  darurat: string;
+  admin: string;
+}
+
+export type OrgchartRoleKey = keyof OrgchartMembers;
+
+export const ORGCHART_ROLES: ReadonlyArray<{
+  key: OrgchartRoleKey;
+  label: string;
+  accentClass: string;
+}> = [
+  { key: 'pjbu', label: 'PJBU', accentClass: 'bg-[#0B1426] text-white border-b-2 border-[#EAB308]' },
+  { key: 'pjk2', label: 'PJK2', accentClass: 'bg-[#1E40AF] text-white' },
+  { key: 'adhoc', label: 'AD-HOC', accentClass: 'bg-emerald-700 text-white' },
+  { key: 'auditor', label: 'AUDITOR SMK2', accentClass: 'bg-amber-700 text-white' },
+  { key: 'teknisi', label: 'TEKNISI PENGAWAS K2', accentClass: 'bg-teal-700 text-white' },
+  { key: 'analis', label: 'ANALIS K2', accentClass: 'bg-indigo-700 text-white' },
+  { key: 'darurat', label: 'TIM TANGGAP DARURAT K2', accentClass: 'bg-[#B91C1C] text-white' },
+  { key: 'admin', label: 'ADMINISTRATOR K2', accentClass: 'bg-slate-700 text-white' },
+];
+
+export const DEFAULT_ORGCHART_MEMBERS: OrgchartMembers = {
+  pjbu: 'IKHLAS MAPPATUNRU\nSUBHAN HASISI',
+  pjk2: 'ANTON HIDAYAT\nKARIYANTO DP',
+  adhoc: 'MAULANA MUHAMMAD\nNAPOLIN SIREGAR',
+  auditor: 'IRHAM F. RAMADHAN\nNANANG KASIM',
+  teknisi: 'M. IQBAL SACHJAYA\nDODI PURBA\nNURHUDA SETA KURNIAWAN\nIRFAN ALI',
+  analis: 'BAGUS ADI PUTRA\nPUMA MANGGALA VIRGA A.\nLUQMAN HAKIM\nARIE MIFTHAUL RAKMAT\nMACHFUD PRIYO',
+  darurat: 'I WAYAN MARIO P. NURYAWAN\nIQBAL NOVIANSYAH\nRIZALDY GUNAWAN\nMATIUS NATA PAKPAHAN\nBAGUS DRAJAT TRIMULYO',
+  admin: 'AGAM YUDHI ARIANDA\nFATHUL RIZAL ARIYANTO',
+};
+
 export interface SiteConfig {
   brandTitle: string;
   companyName: string;
@@ -105,6 +144,7 @@ export interface SiteConfig {
   orgchartDescription: string;
   orgchartImageUrl: string;
   orgchartNote: string;
+  orgchartMembers: OrgchartMembers;
   approvalPortal: PortalLinkConfig;
   auditPortal: PortalLinkConfig;
   metrics: SiteMetricConfig[];
@@ -256,6 +296,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     'Susunan organisasi pengelola Sistem Manajemen Keselamatan Ketenagalistrikan (SMK2) di lingkungan IPP3 Kalteng–1 PT. SKS Listrik Kalimantan.',
   orgchartImageUrl: '',
   orgchartNote: 'PERMEN ESDM No. 10 Tahun 2021',
+  orgchartMembers: { ...DEFAULT_ORGCHART_MEMBERS },
   approvalPortal: {
     title: 'Approval Portal',
     description:
@@ -313,6 +354,7 @@ export const SITE_FIELD_LIMITS = {
   orgchartTitle: 120,
   orgchartDescription: 320,
   orgchartNote: 120,
+  orgchartMemberField: 400,
   appCategory: 48,
   newsTitle: 140,
   newsCategory: 40,

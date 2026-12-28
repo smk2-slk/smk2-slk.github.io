@@ -24,6 +24,22 @@
       },
       "required": ["value", "label"]
     },
+    "OrgchartMembers": {
+      "title": "OrgchartMembers",
+      "description": "Newline-separated personnel names for the 8 fixed roles in the corporate SMK2 Orgchart.",
+      "type": "object",
+      "properties": {
+        "pjbu": { "type": "string", "maxLength": 400 },
+        "pjk2": { "type": "string", "maxLength": 400 },
+        "adhoc": { "type": "string", "maxLength": 400 },
+        "auditor": { "type": "string", "maxLength": 400 },
+        "teknisi": { "type": "string", "maxLength": 400 },
+        "analis": { "type": "string", "maxLength": 400 },
+        "darurat": { "type": "string", "maxLength": 400 },
+        "admin": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["pjbu", "pjk2", "adhoc", "auditor", "teknisi", "analis", "darurat", "admin"]
+    },
     "SiteConfig": {
       "title": "SiteConfig",
       "description": "Public corporate landing page configuration managed exclusively from the Admin Panel (doc ID: landing).",
@@ -52,6 +68,7 @@
         "orgchartDescription": { "type": "string", "maxLength": 320 },
         "orgchartImageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
         "orgchartNote": { "type": "string", "maxLength": 120 },
+        "orgchartMembers": { "$ref": "#/entities/OrgchartMembers" },
         "approvalPortal": { "$ref": "#/entities/PortalLinkItem" },
         "auditPortal": { "$ref": "#/entities/PortalLinkItem" },
         "metrics": { "type": "array" },
