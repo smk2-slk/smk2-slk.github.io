@@ -348,16 +348,7 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
     ),
     orgchartImageUrl: config.orgchartImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
     orgchartNote: clampString(config.orgchartNote, SITE_FIELD_LIMITS.orgchartNote, ''),
-    orgchartMembers: {
-      pjbu: config.orgchartMembers.pjbu.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      pjk2: config.orgchartMembers.pjk2.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      adhoc: config.orgchartMembers.adhoc.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      auditor: config.orgchartMembers.auditor.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      teknisi: config.orgchartMembers.teknisi.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      analis: config.orgchartMembers.analis.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      darurat: config.orgchartMembers.darurat.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-      admin: config.orgchartMembers.admin.replace(/\r\n/g, '\n').slice(0, SITE_FIELD_LIMITS.orgchartMemberField),
-    },
+    orgchartMembers: sanitizeOrgchartMembers(config.orgchartMembers),
     approvalPortal: {
       title: clampString(config.approvalPortal.title, SITE_FIELD_LIMITS.portalTitle, 'Approval Portal') || 'Approval Portal',
       description: clampString(config.approvalPortal.description, SITE_FIELD_LIMITS.portalDescription, ''),

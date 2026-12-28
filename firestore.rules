@@ -85,9 +85,10 @@ service cloud.firestore {
     // Validation Blueprints
     // ------------------------------------------------------------------
     function isValidPortalLink(item) {
+      let keys = item is map ? item.keys() : [];
       return item is map
-        && item.keys().hasAll(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
-        && item.keys().hasOnly(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && keys.hasAll(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && keys.hasOnly(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
         && item.title is string && item.title.size() >= 1 && item.title.size() <= 80
         && item.description is string && item.description.size() <= 320
         && isSafeWebUrl(item.url, 600)
@@ -97,9 +98,10 @@ service cloud.firestore {
     }
 
     function isValidMetricItem(item) {
+      let keys = item is map ? item.keys() : [];
       return item is map
-        && item.keys().hasAll(['value', 'label'])
-        && item.keys().hasOnly(['value', 'label'])
+        && keys.hasAll(['value', 'label'])
+        && keys.hasOnly(['value', 'label'])
         && item.value is string && item.value.size() <= 24
         && item.label is string && item.label.size() <= 60;
     }
@@ -114,9 +116,11 @@ service cloud.firestore {
     }
 
     function isValidOrgchartMembers(m) {
+      let keys = m is map ? m.keys() : [];
+      let roles = ['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'];
       return m is map
-        && m.keys().hasAll(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
-        && m.keys().hasOnly(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
+        && keys.hasAll(roles)
+        && keys.hasOnly(roles)
         && m.pjbu is string && m.pjbu.size() <= 400
         && m.pjk2 is string && m.pjk2.size() <= 400
         && m.adhoc is string && m.adhoc.size() <= 400
@@ -128,7 +132,8 @@ service cloud.firestore {
     }
 
     function isValidSiteConfig(data) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'brandTitle', 'companyName', 'facilityLabel',
           'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
@@ -138,7 +143,7 @@ service cloud.firestore {
           'contactEmail', 'contactAddress', 'footerNote',
           'updatedAt', 'updatedBy'
         ])
-        && data.keys().hasOnly([
+        && keys.hasOnly([
           'brandTitle', 'companyName', 'facilityLabel',
           'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
@@ -164,15 +169,15 @@ service cloud.firestore {
         && data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100
         && data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240
         && data.announcementText is string && data.announcementText.size() <= 240
-        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
-        && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
-        && (!('announcementUrl' in data) || isSafeWebUrl(data.announcementUrl, 600))
-        && (!('announcementLinkLabel' in data) || (data.announcementLinkLabel is string && data.announcementLinkLabel.size() <= 40))
-        && (!('orgchartPeriod' in data) || (data.orgchartPeriod is string && data.orgchartPeriod.size() <= 40))
-        && (!('orgchartTitle' in data) || (data.orgchartTitle is string && data.orgchartTitle.size() <= 120))
-        && (!('orgchartDescription' in data) || (data.orgchartDescription is string && data.orgchartDescription.size() <= 320))
-        && (!('orgchartImageUrl' in data) || isSafeImageRef(data.orgchartImageUrl, 600))
-        && (!('orgchartNote' in data) || (data.orgchartNote is string && data.orgchartNote.size() <= 120))
+        && data.get('announcementEnabled', false) is bool
+        && (data.get('announcementLabel', '') is string && data.get('announcementLabel', '').size() <= 40)
+        && isSafeWebUrl(data.get('announcementUrl', ''), 600)
+        && (data.get('announcementLinkLabel', '') is string && data.get('announcementLinkLabel', '').size() <= 40)
+        && (data.get('orgchartPeriod', '') is string && data.get('orgchartPeriod', '').size() <= 40)
+        && (data.get('orgchartTitle', '') is string && data.get('orgchartTitle', '').size() <= 120)
+        && (data.get('orgchartDescription', '') is string && data.get('orgchartDescription', '').size() <= 320)
+        && isSafeImageRef(data.get('orgchartImageUrl', ''), 600)
+        && (data.get('orgchartNote', '') is string && data.get('orgchartNote', '').size() <= 120)
         && (!('orgchartMembers' in data) || isValidOrgchartMembers(data.orgchartMembers))
         && isValidPortalLink(data.approvalPortal)
         && isValidPortalLink(data.auditPortal)
@@ -182,8 +187,8 @@ service cloud.firestore {
         && data.contactEmail is string && data.contactEmail.size() <= 160
         && data.contactAddress is string && data.contactAddress.size() <= 240
         && data.footerNote is string && data.footerNote.size() <= 200
-        && data.updatedAt is timestamp && data.updatedAt == request.time
-        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
     function isValidSiteActivity(data) {
@@ -324,8 +329,8 @@ service cloud.firestore {
       allow create, update: if isValidId(docId)
         && docId == 'landing'
         && isVerified()
-        && isValidSiteConfig(incoming())
-        && isAdmin();
+        && isAdmin()
+        && isValidSiteConfig(incoming());
 
       allow delete: if false;
     }
