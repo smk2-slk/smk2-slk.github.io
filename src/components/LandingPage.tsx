@@ -23,13 +23,10 @@ import {
 } from '../types/site';
 import { safeExternalUrl } from '../utils/safeUrl';
 import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
-import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
-import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import { ResolvedImage } from './ResolvedImage';
 import { ActivitySlider } from './ActivitySlider';
 import { OrgchartDiagram } from './OrgchartDiagram';
 import { LockedPdfPanel } from './LockedPdfPanel';
-import { DEFAULT_APP_FALLBACK_MAP } from '../services/siteConfigService';
 
 interface LandingPageProps {
   config: SiteConfig;
@@ -43,99 +40,67 @@ interface LandingPageProps {
 interface AppCardProps {
   indexLabel: string;
   app: SiteAppItem;
-  isLoadingImage?: boolean;
 }
 
-const AppCard: React.FC<AppCardProps> = ({
-  indexLabel,
-  app,
-  isLoadingImage = false,
-}) => {
+const AppCard: React.FC<AppCardProps> = ({ indexLabel, app }) => {
   const validUrl = safeExternalUrl(app.url);
   const isAvailable = app.active && Boolean(validUrl);
   const isAudit = app.id.includes('audit') || app.title.toLowerCase().includes('audit');
   const Icon = isAudit ? ClipboardCheck : FileCheck2;
-  const fallbackSrc =
-    app.fallbackAsset ||
-    DEFAULT_APP_FALLBACK_MAP[app.id] ||
-    (isAudit ? auditControlImg : approvalDeskImg);
 
   return (
-    <article className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-        <ResolvedImage
-          imageRef={app.imageUrl}
-          fallbackSrc={fallbackSrc}
-          alt={app.title}
-          isLoading={isLoadingImage}
-          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-          fallbackNode={
-            <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#0B1426] text-white/85 px-6 text-center">
-              <Icon className="w-10 h-10 text-[#EAB308]" />
-              <span className="font-display text-lg font-semibold tracking-tight">{app.title}</span>
-            </div>
-          }
-        />
-        {!isLoadingImage && (
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/60 via-transparent to-transparent pointer-events-none"
-            aria-hidden="true"
-          />
-        )}
+    <article className="group flex flex-col bg-white border border-slate-200 rounded-xl p-6 sm:p-7 transition-all duration-200 hover:border-[#0B1426]/30 hover:shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+            isAudit ? 'bg-[#C8102E]/10 text-[#C8102E]' : 'bg-[#0B1426]/8 text-[#0B1426]'
+          }`}
+        >
+          <Icon className="w-5 h-5" />
+        </div>
+        <div className="flex items-center gap-2 text-xs text-slate-500 pt-0.5">
+          {app.category && <span className="font-medium text-slate-600">{app.category}</span>}
+          {app.category && <span aria-hidden="true">·</span>}
+          <span className="font-mono tabular-nums text-[#C8102E] font-medium">{indexLabel}</span>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span className="font-mono tabular-nums text-[#C8102E] font-medium">{indexLabel}</span>
-          {app.category && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{app.category}</span>
-            </>
-          )}
-          {!validUrl && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-500">Belum dihubungkan</span>
-            </>
-          )}
-        </div>
+      <h3 className="mt-4 font-display text-lg sm:text-xl font-bold text-[#0B1426] tracking-tight">
+        {app.title}
+      </h3>
 
-        <h3 className="mt-2.5 font-display text-xl sm:text-2xl font-bold text-[#0B1426] tracking-tight">
-          {app.title}
-        </h3>
+      <p className="mt-2 text-sm text-slate-600 leading-relaxed flex-1">
+        {app.description || 'Akses aplikasi kerja resmi PT. SKS Listrik Kalimantan.'}
+      </p>
 
-        <p className="mt-3 text-[15px] text-slate-600 leading-relaxed flex-1">
-          {app.description || 'Akses aplikasi kerja resmi PT. SKS Listrik Kalimantan.'}
-        </p>
+      <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        {isAvailable && validUrl ? (
+          <a
+            href={validUrl}
+            target={app.openInNewTab ? '_blank' : '_self'}
+            rel={app.openInNewTab ? 'noopener noreferrer' : undefined}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] text-white text-sm font-medium hover:bg-[#172540] transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>{app.buttonLabel || 'Buka Aplikasi'}</span>
+            <ArrowUpRight className="w-4 h-4 shrink-0" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-100 text-slate-500 text-sm font-medium cursor-not-allowed whitespace-nowrap shrink-0"
+          >
+            <span>Tautan belum diatur</span>
+          </button>
+        )}
 
-        <div className="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
-          {isAvailable && validUrl ? (
-            <a
-              href={validUrl}
-              target={app.openInNewTab ? '_blank' : '_self'}
-              rel={app.openInNewTab ? 'noopener noreferrer' : undefined}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] text-white text-sm font-semibold hover:bg-[#172540] transition-colors whitespace-nowrap shrink-0"
-            >
-              <span>{app.buttonLabel || 'Buka Aplikasi'}</span>
-              <ArrowUpRight className="w-4 h-4 shrink-0" />
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-500 text-sm font-medium cursor-not-allowed whitespace-nowrap shrink-0"
-            >
-              <span>Tautan belum diatur admin</span>
-            </button>
-          )}
-
-          {isAvailable && validUrl && (
-            <span className="text-xs text-slate-500 font-mono truncate max-w-[200px]">
-              {validUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
-            </span>
-          )}
-        </div>
+        {isAvailable && validUrl ? (
+          <span className="text-xs text-slate-400 font-mono truncate max-w-[190px]">
+            {validUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">Belum dihubungkan</span>
+        )}
       </div>
     </article>
   );
@@ -171,8 +136,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Beranda', href: '#beranda' },
     { label: 'Visi & Misi', href: '#visi-misi' },
     { label: 'Orgchart', href: '#orgchart' },
-    { label: 'Berita', href: '#berita' },
     { label: 'Pencapaian', href: '#pencapaian' },
+    { label: 'Berita', href: '#berita' },
     { label: 'Kegiatan', href: '#kegiatan' },
     { label: 'Aplikasi', href: '#aplikasi' },
     { label: 'Profil & Kontak', href: '#kontak' },
@@ -481,113 +446,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* 2. Berita Section */}
-        <section id="berita" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
-          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
-              <div className="max-w-xl">
-                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-                  Informasi Terkini
-                </p>
-                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                  Berita &amp; Informasi Lainnya
-                </h2>
-              </div>
-              <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
-                Kabar terbaru, publikasi kegiatan, dan pengumuman informasi seputar SMK2 dan operasional unit.
-              </p>
-            </div>
-
-            {isLoadingConfig ? (
-              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[0, 1, 2].map((idx) => (
-                  <div
-                    key={idx}
-                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-                  >
-                    <div className="aspect-[16/10] w-full bg-slate-100" aria-hidden="true" />
-                    <div className="p-6 h-[168px]" aria-hidden="true" />
-                  </div>
-                ))}
-              </div>
-            ) : news.length === 0 ? (
-              <div className="mt-8 py-12 px-6 text-center bg-[#F5F7FA] border border-slate-200 rounded-xl">
-                <Newspaper className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="mt-3 text-sm font-medium text-slate-700">
-                  Belum ada berita dipublikasikan.
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Informasi dan berita terbaru akan ditampilkan di bagian ini setelah diperbarui oleh admin.
-                </p>
-              </div>
-            ) : (
-              <div
-                className={`mt-8 grid grid-cols-1 gap-6 ${
-                  news.length === 1
-                    ? 'max-w-2xl'
-                    : news.length === 2
-                      ? 'md:grid-cols-2'
-                      : 'md:grid-cols-2 lg:grid-cols-3'
-                }`}
-              >
-                {news.map((item) => (
-                  <article
-                    key={item.id}
-                    className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300"
-                  >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                      <ResolvedImage
-                        imageRef={item.imageUrl}
-                        alt={item.title}
-                        isLoading={isLoadingConfig}
-                        className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-                        fallbackNode={
-                          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0B1426] to-[#172540] text-slate-300">
-                            <Newspaper className="w-8 h-8 text-[#EAB308]" />
-                            <span className="text-xs font-medium tracking-wide">
-                              {item.category || 'Berita SMK2'}
-                            </span>
-                          </div>
-                        }
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col p-6">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        {item.category && (
-                          <span className="font-semibold text-[#C8102E]">{item.category}</span>
-                        )}
-                        {item.category && item.dateLabel && <span aria-hidden="true">·</span>}
-                        {item.dateLabel && (
-                          <span className="font-mono">{item.dateLabel}</span>
-                        )}
-                      </div>
-                      <h3 className="mt-2 font-display text-lg font-bold text-[#0B1426] leading-snug line-clamp-2">
-                        {item.title}
-                      </h3>
-                      {item.summary && (
-                        <p className="mt-2.5 text-sm text-slate-600 leading-relaxed line-clamp-3 flex-1">
-                          {item.summary}
-                        </p>
-                      )}
-                      <div className="mt-5 pt-4 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedNews(item)}
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1426] hover:text-[#C8102E] transition-colors cursor-pointer"
-                        >
-                          <span>Baca selengkapnya</span>
-                          <ArrowUpRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* 3. Pencapaian Section */}
+        {/* 2. Pencapaian Section */}
         <section id="pencapaian" className="bg-[#0B1426] text-white border-b border-[#172540] scroll-mt-16">
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/10">
@@ -701,6 +560,112 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
+        {/* 3. Berita & Publikasi Eksternal Section */}
+        <section id="berita" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-xl">
+                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                  Publikasi &amp; Sosial
+                </p>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  Berita &amp; Publikasi Eksternal
+                </h2>
+              </div>
+              <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+                Liputan media luar, rilis resmi, serta kegiatan sosial dan hubungan eksternal bersama masyarakat maupun instansi terkait.
+              </p>
+            </div>
+
+            {isLoadingConfig ? (
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                  >
+                    <div className="aspect-[16/10] w-full bg-slate-100" aria-hidden="true" />
+                    <div className="p-6 h-[168px]" aria-hidden="true" />
+                  </div>
+                ))}
+              </div>
+            ) : news.length === 0 ? (
+              <div className="mt-8 py-12 px-6 text-center bg-white border border-slate-200 rounded-xl">
+                <Newspaper className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="mt-3 text-sm font-medium text-slate-700">
+                  Belum ada berita eksternal dipublikasikan.
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Liputan media, rilis resmi, dan kegiatan sosial akan tampil di sini setelah diperbarui oleh admin.
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`mt-8 grid grid-cols-1 gap-6 ${
+                  news.length === 1
+                    ? 'max-w-2xl'
+                    : news.length === 2
+                      ? 'md:grid-cols-2'
+                      : 'md:grid-cols-2 lg:grid-cols-3'
+                }`}
+              >
+                {news.map((item) => (
+                  <article
+                    key={item.id}
+                    className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                      <ResolvedImage
+                        imageRef={item.imageUrl}
+                        alt={item.title}
+                        isLoading={isLoadingConfig}
+                        className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                        fallbackNode={
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0B1426] to-[#172540] text-slate-300">
+                            <Newspaper className="w-8 h-8 text-[#EAB308]" />
+                            <span className="text-xs font-medium tracking-wide">
+                              {item.category || 'Publikasi Eksternal'}
+                            </span>
+                          </div>
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-6">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        {item.category && (
+                          <span className="font-semibold text-[#C8102E]">{item.category}</span>
+                        )}
+                        {item.category && item.dateLabel && <span aria-hidden="true">·</span>}
+                        {item.dateLabel && (
+                          <span className="font-mono">{item.dateLabel}</span>
+                        )}
+                      </div>
+                      <h3 className="mt-2 font-display text-lg font-bold text-[#0B1426] leading-snug line-clamp-2">
+                        {item.title}
+                      </h3>
+                      {item.summary && (
+                        <p className="mt-2.5 text-sm text-slate-600 leading-relaxed line-clamp-3 flex-1">
+                          {item.summary}
+                        </p>
+                      )}
+                      <div className="mt-5 pt-4 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNews(item)}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1426] hover:text-[#C8102E] transition-colors cursor-pointer"
+                        >
+                          <span>Baca selengkapnya</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* Activity Photo Slider Section */}
         <ActivitySlider
           title={config.activitiesSectionTitle}
@@ -729,15 +694,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             {isLoadingConfig ? (
-              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
                 {[0, 1].map((idx) => (
                   <div
                     key={idx}
-                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-                  >
-                    <div className="aspect-[4/3] w-full bg-slate-100" aria-hidden="true" />
-                    <div className="p-6 sm:p-8 h-[210px]" aria-hidden="true" />
-                  </div>
+                    className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7 h-[212px]"
+                    aria-hidden="true"
+                  />
                 ))}
               </div>
             ) : apps.length === 0 ? (
@@ -746,7 +709,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             ) : (
               <div
-                className={`mt-8 grid grid-cols-1 gap-6 lg:gap-8 ${
+                className={`mt-8 grid grid-cols-1 gap-5 ${
                   apps.length === 1
                     ? 'max-w-2xl'
                     : apps.length >= 3
@@ -759,7 +722,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     key={app.id}
                     indexLabel={String(idx + 1).padStart(2, '0')}
                     app={app}
-                    isLoadingImage={isLoadingConfig}
                   />
                 ))}
               </div>

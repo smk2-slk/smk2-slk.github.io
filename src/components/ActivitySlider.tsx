@@ -109,17 +109,17 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
     <section
       id="kegiatan"
       className="bg-white border-t border-slate-200 scroll-mt-16"
-      aria-label={title || 'Dokumentasi Kegiatan'}
+      aria-label={title || 'Dokumentasi Kegiatan Internal'}
     >
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
         {/* Section Heading & Controls */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-slate-200">
           <div className="max-w-xl">
             <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-              Galeri Kegiatan
+              Kegiatan Internal
             </p>
             <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-              {title || 'Dokumentasi Kegiatan'}
+              {title === 'Dokumentasi Kegiatan' ? 'Dokumentasi Kegiatan Internal' : title || 'Dokumentasi Kegiatan Internal'}
             </h2>
             {subtitle && (
               <p className="mt-2.5 text-sm sm:text-[15px] text-slate-600 leading-relaxed">

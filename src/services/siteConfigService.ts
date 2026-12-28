@@ -390,6 +390,131 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
   }
 }
 
+export type SiteConfigSection = 'orgchart' | 'media' | 'content';
+
+export async function saveSiteConfigSection(
+  section: SiteConfigSection,
+  draft: SiteConfig,
+  baseConfig: SiteConfig
+): Promise<SiteConfig> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Silakan masuk dengan akun Google admin terlebih dahulu.');
+  }
+
+  const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
+  const path = `${SITE_CONFIG_COLLECTION}/${SITE_CONFIG_DOC_ID}`;
+  const docRef = doc(db, SITE_CONFIG_COLLECTION, SITE_CONFIG_DOC_ID);
+
+  let localPatch: Partial<SiteConfig>;
+
+  if (section === 'orgchart') {
+    const orgchartImgErr = validateImageRefInput(draft.orgchartImageUrl);
+    if (orgchartImgErr) throw new Error(`Bagan Orgchart: ${orgchartImgErr}`);
+    localPatch = {
+      orgchartPeriod: clampString(draft.orgchartPeriod, SITE_FIELD_LIMITS.orgchartPeriod, ''),
+      orgchartTitle:
+        clampString(
+          draft.orgchartTitle,
+          SITE_FIELD_LIMITS.orgchartTitle,
+          DEFAULT_SITE_CONFIG.orgchartTitle
+        ) || DEFAULT_SITE_CONFIG.orgchartTitle,
+      orgchartDescription: clampString(
+        draft.orgchartDescription,
+        SITE_FIELD_LIMITS.orgchartDescription,
+        ''
+      ),
+      orgchartImageUrl: draft.orgchartImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
+      orgchartNote: clampString(draft.orgchartNote, SITE_FIELD_LIMITS.orgchartNote, ''),
+      orgchartMembers: sanitizeOrgchartMembers(draft.orgchartMembers),
+    };
+  } else if (section === 'media') {
+    const heroImgErr = validateImageRefInput(draft.heroImageUrl);
+    if (heroImgErr) throw new Error(`Foto Utama: ${heroImgErr}`);
+    localPatch = {
+      heroImageUrl: draft.heroImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
+      activitiesSectionTitle: clampString(
+        draft.activitiesSectionTitle,
+        SITE_FIELD_LIMITS.activitiesSectionTitle,
+        DEFAULT_SITE_CONFIG.activitiesSectionTitle
+      ),
+      activitiesSectionSubtitle: clampString(
+        draft.activitiesSectionSubtitle,
+        SITE_FIELD_LIMITS.activitiesSectionSubtitle,
+        ''
+      ),
+    };
+  } else {
+    const announcementUrlErr = validatePortalUrlInput(draft.announcementUrl);
+    if (announcementUrlErr) throw new Error(`Tautan Pengumuman: ${announcementUrlErr}`);
+    if (!draft.brandTitle.trim() || !draft.heroTitle.trim()) {
+      throw new Error('Nama Brand dan Judul Utama wajib diisi.');
+    }
+    localPatch = {
+      brandTitle:
+        clampString(draft.brandTitle, SITE_FIELD_LIMITS.brandTitle, DEFAULT_SITE_CONFIG.brandTitle) ||
+        DEFAULT_SITE_CONFIG.brandTitle,
+      companyName:
+        clampString(
+          draft.companyName,
+          SITE_FIELD_LIMITS.companyName,
+          DEFAULT_SITE_CONFIG.companyName
+        ) || DEFAULT_SITE_CONFIG.companyName,
+      facilityLabel: clampString(draft.facilityLabel, SITE_FIELD_LIMITS.facilityLabel, ''),
+      heroKicker: clampString(draft.heroKicker, SITE_FIELD_LIMITS.heroKicker, ''),
+      heroTitle:
+        clampString(draft.heroTitle, SITE_FIELD_LIMITS.heroTitle, DEFAULT_SITE_CONFIG.heroTitle) ||
+        DEFAULT_SITE_CONFIG.heroTitle,
+      heroSubtitle: clampString(draft.heroSubtitle, SITE_FIELD_LIMITS.heroSubtitle, ''),
+      heroCtaLabel:
+        clampString(
+          draft.heroCtaLabel,
+          SITE_FIELD_LIMITS.heroCtaLabel,
+          DEFAULT_SITE_CONFIG.heroCtaLabel
+        ) || DEFAULT_SITE_CONFIG.heroCtaLabel,
+      heroCaption: clampString(draft.heroCaption, SITE_FIELD_LIMITS.heroCaption, ''),
+      announcementText: clampString(draft.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
+      announcementEnabled: Boolean(draft.announcementEnabled),
+      announcementLabel: clampString(draft.announcementLabel, SITE_FIELD_LIMITS.announcementLabel, ''),
+      announcementUrl: draft.announcementUrl.trim().slice(0, SITE_FIELD_LIMITS.announcementUrl),
+      announcementLinkLabel: clampString(
+        draft.announcementLinkLabel,
+        SITE_FIELD_LIMITS.announcementLinkLabel,
+        ''
+      ),
+      metrics: draft.metrics.slice(0, 4).map((m) => ({
+        value: clampString(m.value, SITE_FIELD_LIMITS.metricValue, ''),
+        label: clampString(m.label, SITE_FIELD_LIMITS.metricLabel, ''),
+      })),
+      governanceTitle: clampString(draft.governanceTitle, SITE_FIELD_LIMITS.governanceTitle, ''),
+      governanceBody: clampString(draft.governanceBody, SITE_FIELD_LIMITS.governanceBody, ''),
+      contactEmail: clampString(draft.contactEmail, SITE_FIELD_LIMITS.contactEmail, ''),
+      contactAddress: clampString(draft.contactAddress, SITE_FIELD_LIMITS.contactAddress, ''),
+      footerNote: clampString(draft.footerNote, SITE_FIELD_LIMITS.footerNote, ''),
+    };
+  }
+
+  try {
+    await updateDoc(docRef, {
+      ...localPatch,
+      updatedAt: serverTimestamp(),
+      updatedBy,
+    });
+    return {
+      ...baseConfig,
+      ...localPatch,
+      updatedAt: new Date(),
+      updatedBy,
+    };
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'not-found') {
+      return saveSiteConfig({ ...baseConfig, ...localPatch });
+    }
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 // ------------------------------------------------------------------
 // Activity Gallery Slides (/siteActivities/{activityId})
 // ------------------------------------------------------------------

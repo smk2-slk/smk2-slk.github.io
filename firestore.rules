@@ -85,10 +85,9 @@ service cloud.firestore {
     // Validation Blueprints
     // ------------------------------------------------------------------
     function isValidPortalLink(item) {
-      let keys = item is map ? item.keys() : [];
       return item is map
-        && keys.hasAll(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
-        && keys.hasOnly(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && item.keys().hasAll(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
+        && item.keys().hasOnly(['title', 'description', 'url', 'buttonLabel', 'openInNewTab', 'enabled'])
         && item.title is string && item.title.size() >= 1 && item.title.size() <= 80
         && item.description is string && item.description.size() <= 320
         && isSafeWebUrl(item.url, 600)
@@ -98,10 +97,9 @@ service cloud.firestore {
     }
 
     function isValidMetricItem(item) {
-      let keys = item is map ? item.keys() : [];
       return item is map
-        && keys.hasAll(['value', 'label'])
-        && keys.hasOnly(['value', 'label'])
+        && item.keys().hasAll(['value', 'label'])
+        && item.keys().hasOnly(['value', 'label'])
         && item.value is string && item.value.size() <= 24
         && item.label is string && item.label.size() <= 60;
     }
@@ -116,11 +114,9 @@ service cloud.firestore {
     }
 
     function isValidOrgchartMembers(m) {
-      let keys = m is map ? m.keys() : [];
-      let roles = ['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'];
       return m is map
-        && keys.hasAll(roles)
-        && keys.hasOnly(roles)
+        && m.keys().hasAll(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
+        && m.keys().hasOnly(['pjbu', 'pjk2', 'adhoc', 'auditor', 'teknisi', 'analis', 'darurat', 'admin'])
         && m.pjbu is string && m.pjbu.size() <= 400
         && m.pjk2 is string && m.pjk2.size() <= 400
         && m.adhoc is string && m.adhoc.size() <= 400
@@ -131,9 +127,23 @@ service cloud.firestore {
         && m.admin is string && m.admin.size() <= 400;
     }
 
+    function isValidSiteConfigKeys(keys) {
+      return keys.hasOnly([
+        'brandTitle', 'companyName', 'facilityLabel',
+        'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
+        'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
+        'activitiesSectionTitle', 'activitiesSectionSubtitle',
+        'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
+        'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote', 'orgchartMembers',
+        'approvalPortal', 'auditPortal',
+        'metrics', 'governanceTitle', 'governanceBody',
+        'contactEmail', 'contactAddress', 'footerNote',
+        'updatedAt', 'updatedBy'
+      ]);
+    }
+
     function isValidSiteConfig(data) {
-      let keys = data.keys();
-      return keys.hasAll([
+      return data.keys().hasAll([
           'brandTitle', 'companyName', 'facilityLabel',
           'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
@@ -143,18 +153,7 @@ service cloud.firestore {
           'contactEmail', 'contactAddress', 'footerNote',
           'updatedAt', 'updatedBy'
         ])
-        && keys.hasOnly([
-          'brandTitle', 'companyName', 'facilityLabel',
-          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
-          'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
-          'activitiesSectionTitle', 'activitiesSectionSubtitle',
-          'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
-          'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote', 'orgchartMembers',
-          'approvalPortal', 'auditPortal',
-          'metrics', 'governanceTitle', 'governanceBody',
-          'contactEmail', 'contactAddress', 'footerNote',
-          'updatedAt', 'updatedBy'
-        ])
+        && isValidSiteConfigKeys(data.keys())
         && data.brandTitle is string && data.brandTitle.size() >= 1 && data.brandTitle.size() <= 60
         && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
         && data.facilityLabel is string && data.facilityLabel.size() <= 100
@@ -169,15 +168,15 @@ service cloud.firestore {
         && data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100
         && data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240
         && data.announcementText is string && data.announcementText.size() <= 240
-        && data.get('announcementEnabled', false) is bool
-        && (data.get('announcementLabel', '') is string && data.get('announcementLabel', '').size() <= 40)
-        && isSafeWebUrl(data.get('announcementUrl', ''), 600)
-        && (data.get('announcementLinkLabel', '') is string && data.get('announcementLinkLabel', '').size() <= 40)
-        && (data.get('orgchartPeriod', '') is string && data.get('orgchartPeriod', '').size() <= 40)
-        && (data.get('orgchartTitle', '') is string && data.get('orgchartTitle', '').size() <= 120)
-        && (data.get('orgchartDescription', '') is string && data.get('orgchartDescription', '').size() <= 320)
-        && isSafeImageRef(data.get('orgchartImageUrl', ''), 600)
-        && (data.get('orgchartNote', '') is string && data.get('orgchartNote', '').size() <= 120)
+        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
+        && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
+        && (!('announcementUrl' in data) || isSafeWebUrl(data.announcementUrl, 600))
+        && (!('announcementLinkLabel' in data) || (data.announcementLinkLabel is string && data.announcementLinkLabel.size() <= 40))
+        && (!('orgchartPeriod' in data) || (data.orgchartPeriod is string && data.orgchartPeriod.size() <= 40))
+        && (!('orgchartTitle' in data) || (data.orgchartTitle is string && data.orgchartTitle.size() <= 120))
+        && (!('orgchartDescription' in data) || (data.orgchartDescription is string && data.orgchartDescription.size() <= 320))
+        && (!('orgchartImageUrl' in data) || isSafeImageRef(data.orgchartImageUrl, 600))
+        && (!('orgchartNote' in data) || (data.orgchartNote is string && data.orgchartNote.size() <= 120))
         && (!('orgchartMembers' in data) || isValidOrgchartMembers(data.orgchartMembers))
         && isValidPortalLink(data.approvalPortal)
         && isValidPortalLink(data.auditPortal)
@@ -189,6 +188,56 @@ service cloud.firestore {
         && data.footerNote is string && data.footerNote.size() <= 200
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160
         && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSiteConfigOrgchartChanges(data, changed) {
+      return (!changed.hasAny(['orgchartPeriod']) || (data.orgchartPeriod is string && data.orgchartPeriod.size() <= 40))
+        && (!changed.hasAny(['orgchartTitle']) || (data.orgchartTitle is string && data.orgchartTitle.size() <= 120))
+        && (!changed.hasAny(['orgchartDescription']) || (data.orgchartDescription is string && data.orgchartDescription.size() <= 320))
+        && (!changed.hasAny(['orgchartImageUrl']) || isSafeImageRef(data.orgchartImageUrl, 600))
+        && (!changed.hasAny(['orgchartNote']) || (data.orgchartNote is string && data.orgchartNote.size() <= 120))
+        && (!changed.hasAny(['orgchartMembers']) || isValidOrgchartMembers(data.orgchartMembers));
+    }
+
+    function isValidSiteConfigMediaChanges(data, changed) {
+      return (!changed.hasAny(['heroImageUrl']) || isSafeImageRef(data.heroImageUrl, 600))
+        && (!changed.hasAny(['approvalImageUrl']) || isSafeImageRef(data.approvalImageUrl, 600))
+        && (!changed.hasAny(['auditImageUrl']) || isSafeImageRef(data.auditImageUrl, 600))
+        && (!changed.hasAny(['activitiesSectionTitle']) || (data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100))
+        && (!changed.hasAny(['activitiesSectionSubtitle']) || (data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240));
+    }
+
+    function isValidSiteConfigContentChanges(data, changed) {
+      return (!changed.hasAny(['brandTitle']) || (data.brandTitle is string && data.brandTitle.size() >= 1 && data.brandTitle.size() <= 60))
+        && (!changed.hasAny(['companyName']) || (data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120))
+        && (!changed.hasAny(['facilityLabel']) || (data.facilityLabel is string && data.facilityLabel.size() <= 100))
+        && (!changed.hasAny(['heroKicker']) || (data.heroKicker is string && data.heroKicker.size() <= 100))
+        && (!changed.hasAny(['heroTitle']) || (data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 140))
+        && (!changed.hasAny(['heroSubtitle']) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 400))
+        && (!changed.hasAny(['heroCtaLabel']) || (data.heroCtaLabel is string && data.heroCtaLabel.size() >= 1 && data.heroCtaLabel.size() <= 48))
+        && (!changed.hasAny(['heroCaption']) || (data.heroCaption is string && data.heroCaption.size() <= 160))
+        && (!changed.hasAny(['announcementText']) || (data.announcementText is string && data.announcementText.size() <= 240))
+        && (!changed.hasAny(['announcementEnabled']) || data.announcementEnabled is bool)
+        && (!changed.hasAny(['announcementLabel']) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
+        && (!changed.hasAny(['announcementUrl']) || isSafeWebUrl(data.announcementUrl, 600))
+        && (!changed.hasAny(['announcementLinkLabel']) || (data.announcementLinkLabel is string && data.announcementLinkLabel.size() <= 40))
+        && (!changed.hasAny(['approvalPortal']) || isValidPortalLink(data.approvalPortal))
+        && (!changed.hasAny(['auditPortal']) || isValidPortalLink(data.auditPortal))
+        && (!changed.hasAny(['metrics']) || isValidMetricsList(data.metrics))
+        && (!changed.hasAny(['governanceTitle']) || (data.governanceTitle is string && data.governanceTitle.size() <= 120))
+        && (!changed.hasAny(['governanceBody']) || (data.governanceBody is string && data.governanceBody.size() <= 500))
+        && (!changed.hasAny(['contactEmail']) || (data.contactEmail is string && data.contactEmail.size() <= 160))
+        && (!changed.hasAny(['contactAddress']) || (data.contactAddress is string && data.contactAddress.size() <= 240))
+        && (!changed.hasAny(['footerNote']) || (data.footerNote is string && data.footerNote.size() <= 200));
+    }
+
+    function isValidSiteConfigUpdate(data, prev) {
+      return isValidSiteConfigKeys(data.diff(prev).affectedKeys())
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && isValidSiteConfigOrgchartChanges(data, data.diff(prev).affectedKeys())
+        && isValidSiteConfigMediaChanges(data, data.diff(prev).affectedKeys())
+        && isValidSiteConfigContentChanges(data, data.diff(prev).affectedKeys());
     }
 
     function isValidSiteActivity(data) {
@@ -326,11 +375,17 @@ service cloud.firestore {
       allow get: if isValidId(docId) && docId == 'landing';
       allow list: if false;
 
-      allow create, update: if isValidId(docId)
+      allow create: if isValidId(docId)
         && docId == 'landing'
         && isVerified()
         && isAdmin()
         && isValidSiteConfig(incoming());
+
+      allow update: if isValidId(docId)
+        && docId == 'landing'
+        && isVerified()
+        && isAdmin()
+        && isValidSiteConfigUpdate(incoming(), existing());
 
       allow delete: if false;
     }

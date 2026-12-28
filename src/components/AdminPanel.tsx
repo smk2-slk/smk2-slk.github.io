@@ -4,7 +4,9 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ClipboardCheck,
   ExternalLink,
+  FileCheck2,
   FileText,
   Image as ImageIcon,
   Link2,
@@ -14,7 +16,6 @@ import {
   Newspaper,
   Pencil,
   Plus,
-  RotateCcw,
   Save,
   Trash2,
   Trophy,
@@ -25,7 +26,6 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
-import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
 import briefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
 import {
   ActivitySlide,
@@ -34,7 +34,6 @@ import {
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_ORGCHART_MEMBERS,
-  DEFAULT_SITE_CONFIG,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
@@ -51,7 +50,6 @@ import {
 import {
   addAdminUser,
   buildDefaultAppsFromConfig,
-  DEFAULT_APP_FALLBACK_MAP,
   deleteActivitySlide,
   deleteSiteAchievement,
   deleteSiteApp,
@@ -65,8 +63,9 @@ import {
   saveActivitySlide,
   saveSiteAchievement,
   saveSiteApp,
-  saveSiteConfig,
+  saveSiteConfigSection,
   saveSiteNews,
+  SiteConfigSection,
   seedDefaultAchievements,
   seedDefaultActivitiesToFirestore,
   seedDefaultAppsFromConfig,
@@ -154,7 +153,7 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
       onChange(ref);
       pushToast(
         'Foto berhasil diunggah',
-        'Klik Simpan Perubahan untuk menerapkan foto ke halaman depan.',
+        'Klik Simpan Foto & Judul untuk menerapkan foto ke halaman depan.',
         'success'
       );
     } catch (err) {
@@ -255,9 +254,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('apps');
   const [draft, setDraft] = useState<SiteConfig>(() => cloneConfig(config));
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [savingSection, setSavingSection] = useState<SiteConfigSection | null>(null);
+  const [sectionErrors, setSectionErrors] = useState<Partial<Record<SiteConfigSection, string>>>({});
+  const lastSavedSectionRef = useRef<SiteConfigSection | null>(null);
 
   // Dynamic applications admin state
   const [adminApps, setAdminApps] = useState<SiteAppItem[]>(apps);
@@ -277,9 +276,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [appOrder, setAppOrder] = useState(1);
   const [appOpenInNewTab, setAppOpenInNewTab] = useState(true);
   const [appActive, setAppActive] = useState(true);
-  const [appUploading, setAppUploading] = useState(false);
   const [appSaving, setAppSaving] = useState(false);
-  const appFileInputRef = useRef<HTMLInputElement | null>(null);
   const [deleteAppTarget, setDeleteAppTarget] = useState<SiteAppItem | null>(null);
   const [deletingApp, setDeletingApp] = useState(false);
 
@@ -358,7 +355,61 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [deletingAdmin, setDeletingAdmin] = useState(false);
 
   useEffect(() => {
-    setDraft(cloneConfig(config));
+    const savedSec = lastSavedSectionRef.current;
+    lastSavedSectionRef.current = null;
+    if (!savedSec) {
+      setDraft(cloneConfig(config));
+      return;
+    }
+    setDraft((prev) => {
+      if (savedSec === 'orgchart') {
+        return {
+          ...prev,
+          orgchartPeriod: config.orgchartPeriod,
+          orgchartTitle: config.orgchartTitle,
+          orgchartDescription: config.orgchartDescription,
+          orgchartImageUrl: config.orgchartImageUrl,
+          orgchartNote: config.orgchartNote,
+          orgchartMembers: { ...config.orgchartMembers },
+          updatedAt: config.updatedAt,
+          updatedBy: config.updatedBy,
+        };
+      }
+      if (savedSec === 'media') {
+        return {
+          ...prev,
+          heroImageUrl: config.heroImageUrl,
+          activitiesSectionTitle: config.activitiesSectionTitle,
+          activitiesSectionSubtitle: config.activitiesSectionSubtitle,
+          updatedAt: config.updatedAt,
+          updatedBy: config.updatedBy,
+        };
+      }
+      return {
+        ...prev,
+        brandTitle: config.brandTitle,
+        companyName: config.companyName,
+        facilityLabel: config.facilityLabel,
+        heroKicker: config.heroKicker,
+        heroTitle: config.heroTitle,
+        heroSubtitle: config.heroSubtitle,
+        heroCtaLabel: config.heroCtaLabel,
+        heroCaption: config.heroCaption,
+        announcementText: config.announcementText,
+        announcementEnabled: config.announcementEnabled,
+        announcementLabel: config.announcementLabel,
+        announcementUrl: config.announcementUrl,
+        announcementLinkLabel: config.announcementLinkLabel,
+        metrics: config.metrics.map((m) => ({ ...m })),
+        governanceTitle: config.governanceTitle,
+        governanceBody: config.governanceBody,
+        contactEmail: config.contactEmail,
+        contactAddress: config.contactAddress,
+        footerNote: config.footerNote,
+        updatedAt: config.updatedAt,
+        updatedBy: config.updatedBy,
+      };
+    });
   }, [config]);
 
   useEffect(() => {
@@ -492,9 +543,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     [draft.orgchartImageUrl]
   );
 
-  const hasValidationError = Boolean(announcementUrlError || heroImgError || orgchartImgError);
+  const isOrgchartDirty = useMemo(() => {
+    const pick = (c: SiteConfig) =>
+      JSON.stringify({
+        orgchartPeriod: c.orgchartPeriod,
+        orgchartTitle: c.orgchartTitle,
+        orgchartDescription: c.orgchartDescription,
+        orgchartImageUrl: c.orgchartImageUrl,
+        orgchartNote: c.orgchartNote,
+        orgchartMembers: c.orgchartMembers,
+      });
+    return pick(draft) !== pick(config);
+  }, [draft, config]);
 
-  const isDirty = useMemo(() => {
+  const isMediaDirty = useMemo(() => {
+    const pick = (c: SiteConfig) =>
+      JSON.stringify({
+        heroImageUrl: c.heroImageUrl,
+        activitiesSectionTitle: c.activitiesSectionTitle,
+        activitiesSectionSubtitle: c.activitiesSectionSubtitle,
+      });
+    return pick(draft) !== pick(config);
+  }, [draft, config]);
+
+  const isContentDirty = useMemo(() => {
     const pick = (c: SiteConfig) =>
       JSON.stringify({
         brandTitle: c.brandTitle,
@@ -505,20 +577,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         heroSubtitle: c.heroSubtitle,
         heroCtaLabel: c.heroCtaLabel,
         heroCaption: c.heroCaption,
-        heroImageUrl: c.heroImageUrl,
-        activitiesSectionTitle: c.activitiesSectionTitle,
-        activitiesSectionSubtitle: c.activitiesSectionSubtitle,
         announcementText: c.announcementText,
         announcementEnabled: c.announcementEnabled,
         announcementLabel: c.announcementLabel,
         announcementUrl: c.announcementUrl,
         announcementLinkLabel: c.announcementLinkLabel,
-        orgchartPeriod: c.orgchartPeriod,
-        orgchartTitle: c.orgchartTitle,
-        orgchartDescription: c.orgchartDescription,
-        orgchartImageUrl: c.orgchartImageUrl,
-        orgchartNote: c.orgchartNote,
-        orgchartMembers: c.orgchartMembers,
         metrics: c.metrics,
         governanceTitle: c.governanceTitle,
         governanceBody: c.governanceBody,
@@ -528,6 +591,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       });
     return pick(draft) !== pick(config);
   }, [draft, config]);
+
+  const activeTabIsDirty =
+    (activeTab === 'orgchart' && isOrgchartDirty) ||
+    (activeTab === 'media' && isMediaDirty) ||
+    (activeTab === 'content' && isContentDirty);
 
   const syncPublicApps = (allRows: SiteAppItem[]) => {
     const visible = allRows
@@ -557,56 +625,72 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     onAchievementsChanged(visible);
   };
 
-  const handleSave = async () => {
-    setSaveError(null);
-    if (orgchartImgError) {
-      setActiveTab('orgchart');
-      setSaveError(`Orgchart: ${orgchartImgError}`);
-      return;
-    }
-    if (heroImgError) {
-      setActiveTab('media');
-      setSaveError(heroImgError);
-      return;
-    }
-    if (announcementUrlError) {
-      setActiveTab('content');
-      setSaveError(`Pengumuman / Agenda: ${announcementUrlError}`);
-      return;
-    }
-    if (!draft.brandTitle.trim() || !draft.heroTitle.trim()) {
-      setActiveTab('content');
-      setSaveError('Nama Brand dan Judul Utama wajib diisi.');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const saved = await saveSiteConfig(draft);
-      onConfigSaved(saved);
-      pushToast(
-        'Pengaturan tersimpan',
-        'Perubahan foto, pengumuman, dan konten website langsung aktif pada landing page.',
-        'success'
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
-      setSaveError(msg);
-      pushToast('Gagal menyimpan', 'Periksa kembali data yang dimasukkan lalu coba lagi.', 'critical');
-    } finally {
-      setSaving(false);
-    }
+  const clearSectionError = (section: SiteConfigSection) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
   };
 
-  const handleResetDefaults = () => {
-    setDraft(cloneConfig(DEFAULT_SITE_CONFIG));
-    setResetModalOpen(false);
-    setSaveError(null);
-    pushToast(
-      'Draf dikembalikan',
-      'Klik Simpan Perubahan untuk menerapkan konfigurasi awal ke website.',
-      'info'
-    );
+  const handleSaveSection = async (section: SiteConfigSection) => {
+    clearSectionError(section);
+
+    if (section === 'orgchart' && orgchartImgError) {
+      setSectionErrors((prev) => ({ ...prev, orgchart: `Orgchart: ${orgchartImgError}` }));
+      return;
+    }
+    if (section === 'media' && heroImgError) {
+      setSectionErrors((prev) => ({ ...prev, media: heroImgError }));
+      return;
+    }
+    if (section === 'content') {
+      if (announcementUrlError) {
+        setSectionErrors((prev) => ({
+          ...prev,
+          content: `Pengumuman / Agenda: ${announcementUrlError}`,
+        }));
+        return;
+      }
+      if (!draft.brandTitle.trim() || !draft.heroTitle.trim()) {
+        setSectionErrors((prev) => ({
+          ...prev,
+          content: 'Nama Brand dan Judul Utama wajib diisi.',
+        }));
+        return;
+      }
+    }
+
+    const sectionSuccessCopy: Record<SiteConfigSection, { title: string; body: string }> = {
+      orgchart: {
+        title: 'Orgchart tersimpan',
+        body: 'Perubahan struktur organisasi dan daftar nama langsung aktif pada halaman depan.',
+      },
+      media: {
+        title: 'Foto & judul tersimpan',
+        body: 'Perubahan foto hero dan judul bagian galeri langsung aktif pada halaman depan.',
+      },
+      content: {
+        title: 'Konten website tersimpan',
+        body: 'Perubahan identitas, pengumuman, profil, dan kontak langsung aktif pada halaman depan.',
+      },
+    };
+
+    setSavingSection(section);
+    try {
+      const saved = await saveSiteConfigSection(section, draft, config);
+      lastSavedSectionRef.current = section;
+      onConfigSaved(saved);
+      const copy = sectionSuccessCopy[section];
+      pushToast(copy.title, copy.body, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan perubahan.';
+      setSectionErrors((prev) => ({ ...prev, [section]: msg }));
+      pushToast('Gagal menyimpan', 'Periksa kembali data yang dimasukkan lalu coba lagi.', 'critical');
+    } finally {
+      setSavingSection(null);
+    }
   };
 
   // Dynamic app helpers
@@ -659,26 +743,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setAppActive(item.active);
     setAppError(null);
     setAppFormOpen(true);
-  };
-
-  const handleAppFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setAppError(null);
-    setAppUploading(true);
-    try {
-      const mediaId = editingAppId ? `app-${editingAppId}` : `app-${Date.now()}`;
-      const { ref } = await uploadSiteMedia(mediaId, file);
-      setAppImageUrl(ref);
-      pushToast('Foto aplikasi diunggah', 'Klik Simpan Aplikasi untuk menerapkannya.', 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto aplikasi.';
-      setAppError(msg);
-      pushToast('Gagal mengunggah', msg, 'critical');
-    } finally {
-      setAppUploading(false);
-    }
   };
 
   const handleSaveApp = async (e: React.FormEvent) => {
@@ -1035,19 +1099,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         [roleKey]: joined,
       },
     }));
-  };
-
-  const handleResetOrgchartMembers = () => {
-    setDraft((prev) => ({
-      ...prev,
-      orgchartImageUrl: '',
-      orgchartMembers: { ...DEFAULT_ORGCHART_MEMBERS },
-    }));
-    pushToast(
-      'Nama awal dipulihkan',
-      'Klik Simpan Perubahan untuk menerapkan ke halaman depan.',
-      'info'
-    );
   };
 
   // News CRUD helpers
@@ -1509,41 +1560,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </header>
 
       <main className="flex-1 max-w-[1200px] w-full mx-auto px-5 sm:px-8 py-8 sm:py-10">
-        {/* Top Meta & Save Action Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        {/* Top Meta Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-slate-200">
           <div>
             <p className="text-sm text-slate-600">
               Terakhir diperbarui:{' '}
               <span className="font-medium text-[#0B1426]">{formatUpdatedDate(config.updatedAt)}</span>
               {config.updatedBy ? ` · ${config.updatedBy}` : ''}
             </p>
-            {isDirty && (
+            {activeTabIsDirty && (
               <p className="mt-1 text-xs font-medium text-amber-700">
-                Ada perubahan yang belum disimpan.
+                Ada perubahan yang belum disimpan pada tab ini.
               </p>
             )}
           </div>
-
-          {(activeTab === 'orgchart' || activeTab === 'media' || activeTab === 'content') && (
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setResetModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Atur Ulang</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSave()}
-                disabled={saving || hasValidationError}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
-              </button>
-            </div>
+          {(isOrgchartDirty || isMediaDirty || isContentDirty) && (
+            <p className="text-xs text-slate-500">
+              Simpan perubahan langsung dari tombol simpan di dalam masing-masing tab.
+            </p>
           )}
         </div>
 
@@ -1661,14 +1695,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
         </div>
 
-        {/* Save Error Alert */}
-        {saveError && (
-          <div className="mt-6 flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
-            <span>{saveError}</span>
-          </div>
-        )}
-
         {/* TAB 1: Dynamic Employee Applications */}
         {activeTab === 'apps' && (
           <div className="mt-6 space-y-6">
@@ -1741,18 +1767,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         key={item.id}
                         className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
                       >
-                        <div className="w-full sm:w-32 aspect-[4/3] rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                          <ResolvedImage
-                            imageRef={item.imageUrl}
-                            fallbackSrc={
-                              item.fallbackAsset ||
-                              DEFAULT_APP_FALLBACK_MAP[item.id] ||
-                              approvalDeskImg
-                            }
-                            alt={item.title}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
+                        {(() => {
+                          const isAudit =
+                            item.id.includes('audit') || item.title.toLowerCase().includes('audit');
+                          const AppIcon = isAudit ? ClipboardCheck : FileCheck2;
+                          return (
+                            <div
+                              className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${
+                                isAudit
+                                  ? 'bg-[#C8102E]/10 text-[#C8102E]'
+                                  : 'bg-[#0B1426]/8 text-[#0B1426]'
+                              }`}
+                            >
+                              <AppIcon className="w-5 h-5" />
+                            </div>
+                          );
+                        })()}
 
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -1845,15 +1875,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {activeTab === 'orgchart' && (
           <div className="mt-6 space-y-6">
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
-              <div className="pb-4 border-b border-slate-100">
-                <h2 className="font-display text-lg font-bold text-[#0B1426]">
-                  Pengaturan Struktur Organisasi (Orgchart)
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Ubah periode tahun berlaku, judul, dasar regulasi, dan daftar nama pada setiap jabatan di bawah. Klik{' '}
-                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> untuk menerapkan.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Pengaturan Struktur Organisasi (Orgchart)
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Ubah periode tahun berlaku, judul, dasar regulasi, dan daftar nama pada setiap jabatan di bawah. Klik{' '}
+                    <span className="font-semibold text-[#0B1426]">Simpan Orgchart</span> untuk menerapkan.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSection('orgchart')}
+                  disabled={savingSection !== null || Boolean(orgchartImgError)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  {savingSection === 'orgchart' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{savingSection === 'orgchart' ? 'Menyimpan...' : 'Simpan Orgchart'}</span>
+                </button>
               </div>
+              {sectionErrors.orgchart && (
+                <div className="mt-4 flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{sectionErrors.orgchart}</span>
+                </div>
+              )}
 
               <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
@@ -1922,24 +1973,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* 8 Role Column Editors */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
-                    Edit Nama Per Jabatan
-                  </h2>
-                  <p className="mt-0.5 text-sm text-slate-600">
-                    Bentuk bagan tetap mengikuti struktur resmi. Langsung ubah, tambah, atau hapus nama pada setiap kolom jabatan di bawah ini.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleResetOrgchartMembers}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Kembalikan Nama Awal</span>
-                </button>
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                  Edit Nama Per Jabatan
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Bentuk bagan tetap mengikuti struktur resmi. Langsung ubah, tambah, atau hapus nama pada setiap kolom jabatan di bawah ini.
+                </p>
               </div>
 
               {draft.orgchartImageUrl.trim() && (
@@ -2042,7 +2082,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   Pratinjau Langsung Bagan
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-600">
-                  Perubahan nama pada kolom di atas langsung terlihat di pratinjau berikut sebelum Anda menekan Simpan Perubahan.
+                  Perubahan nama pada kolom di atas langsung terlihat di pratinjau berikut sebelum Anda menekan Simpan Orgchart.
                 </p>
               </div>
               <div className="mt-5 border border-slate-200 rounded-xl p-4 sm:p-6 bg-slate-50/50 overflow-x-auto">
@@ -2051,6 +2091,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   note={draft.orgchartNote}
                   members={draft.orgchartMembers}
                 />
+              </div>
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className={`text-xs font-medium ${isOrgchartDirty ? 'text-amber-700' : 'text-slate-500'}`}>
+                  {isOrgchartDirty
+                    ? 'Ada perubahan Orgchart yang belum disimpan.'
+                    : 'Semua perubahan Orgchart sudah tersimpan.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSection('orgchart')}
+                  disabled={savingSection !== null || Boolean(orgchartImgError)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {savingSection === 'orgchart' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{savingSection === 'orgchart' ? 'Menyimpan...' : 'Simpan Orgchart'}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -2371,9 +2431,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   Foto Utama Halaman Depan (Hero)
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Unggah foto langsung dari perangkat atau masukkan URL gambar. Foto kartu masing-masing aplikasi diatur langsung di tab{' '}
-                  <span className="font-semibold text-[#0B1426]">Daftar Aplikasi</span>. Klik{' '}
-                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> setelah mengganti foto hero.
+                  Unggah foto langsung dari perangkat atau masukkan URL gambar. Klik{' '}
+                  <span className="font-semibold text-[#0B1426]">Simpan Foto &amp; Judul</span> setelah mengganti foto hero atau judul galeri.
                 </p>
               </div>
 
@@ -2424,6 +2483,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
                   />
                 </div>
+              </div>
+              {sectionErrors.media && (
+                <div className="mt-4 flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{sectionErrors.media}</span>
+                </div>
+              )}
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className={`text-xs font-medium ${isMediaDirty ? 'text-amber-700' : 'text-slate-500'}`}>
+                  {isMediaDirty
+                    ? 'Ada perubahan foto hero atau judul galeri yang belum disimpan.'
+                    : 'Foto hero dan judul galeri sudah tersimpan.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSection('media')}
+                  disabled={savingSection !== null || Boolean(heroImgError)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {savingSection === 'media' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{savingSection === 'media' ? 'Menyimpan...' : 'Simpan Foto & Judul'}</span>
+                </button>
               </div>
             </div>
 
@@ -2592,6 +2677,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* TAB 3: Website Content */}
         {activeTab === 'content' && (
           <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#0B1426]">
+                  Pengaturan Konten Website
+                </p>
+                <p className={`text-xs font-medium ${isContentDirty ? 'text-amber-700' : 'text-slate-500'}`}>
+                  {isContentDirty
+                    ? 'Ada perubahan konten website yang belum disimpan.'
+                    : 'Semua perubahan konten website sudah tersimpan.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSaveSection('content')}
+                disabled={savingSection !== null || Boolean(announcementUrlError)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
+              >
+                {savingSection === 'content' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                <span>{savingSection === 'content' ? 'Menyimpan...' : 'Simpan Konten Website'}</span>
+              </button>
+            </div>
+
+            {sectionErrors.content && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                <span>{sectionErrors.content}</span>
+              </div>
+            )}
+
             {/* Identity & Hero Section */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
               <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
@@ -2923,6 +3041,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   />
                 </div>
               </div>
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className={`text-xs font-medium ${isContentDirty ? 'text-amber-700' : 'text-slate-500'}`}>
+                  {isContentDirty
+                    ? 'Ada perubahan konten website yang belum disimpan.'
+                    : 'Semua perubahan konten website sudah tersimpan.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSection('content')}
+                  disabled={savingSection !== null || Boolean(announcementUrlError)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {savingSection === 'content' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{savingSection === 'content' ? 'Menyimpan...' : 'Simpan Konten Website'}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -3244,50 +3382,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             <div className="p-6 space-y-5">
-              <div>
-                <div className="aspect-[4/3] w-full rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
-                  <ResolvedImage
-                    imageRef={appImageUrl}
-                    fallbackSrc={
-                      (editingAppId && DEFAULT_APP_FALLBACK_MAP[editingAppId]) ||
-                      approvalDeskImg
-                    }
-                    alt={appTitle || 'Pratinjau foto aplikasi'}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="mt-3 flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    ref={appFileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => void handleAppFileUpload(e)}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={appUploading}
-                    onClick={() => appFileInputRef.current?.click()}
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-                  >
-                    {appUploading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="w-3.5 h-3.5" />
-                    )}
-                    <span>{appUploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
-                  </button>
-                  <input
-                    type="text"
-                    value={appImageUrl}
-                    maxLength={SITE_FIELD_LIMITS.imageUrl}
-                    onChange={(e) => setAppImageUrl(e.target.value)}
-                    placeholder="atau tempel URL foto https://..."
-                    className="flex-1 h-10 px-3 text-xs font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
-                  />
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
@@ -3414,7 +3508,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={appSaving || appUploading}
+                disabled={appSaving}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {appSaving && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -3836,16 +3930,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </form>
         </div>
       )}
-
-      <ConfirmModal
-        open={resetModalOpen}
-        title="Kembalikan pengaturan awal?"
-        description="Formulir akan diisi ulang dengan teks bawaan perusahaan, foto hero bawaan, dan pengumuman kosong. Perubahan baru aktif setelah Anda menekan Simpan Perubahan."
-        confirmLabel="Kembalikan Draf"
-        tone="warning"
-        onConfirm={handleResetDefaults}
-        onCancel={() => setResetModalOpen(false)}
-      />
 
       <ConfirmModal
         open={Boolean(deleteAppTarget)}
