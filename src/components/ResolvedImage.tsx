@@ -4,7 +4,7 @@ import { extractMediaId } from '../utils/safeUrl';
 
 interface ResolvedImageProps {
   imageRef?: string | null;
-  fallbackSrc: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   fallbackNode?: React.ReactNode;
@@ -18,7 +18,7 @@ interface ResolvedImageProps {
  */
 export const ResolvedImage: React.FC<ResolvedImageProps> = ({
   imageRef,
-  fallbackSrc,
+  fallbackSrc = '',
   alt,
   className = '',
   fallbackNode,

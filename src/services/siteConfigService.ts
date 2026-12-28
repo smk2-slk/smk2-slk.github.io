@@ -18,17 +18,22 @@ import auditControlImg from '../assets/images/portal_audit_inspection_1798353745
 import {
   ActivitySlide,
   AdminUserEntry,
+  DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
   MAX_ACTIVITY_SLIDES,
+  MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
+  MAX_SITE_NEWS,
   PortalLinkConfig,
   SITE_FIELD_LIMITS,
+  SiteAchievementItem,
   SiteAppItem,
   SiteConfig,
   SiteMetricConfig,
+  SiteNewsItem,
 } from '../types/site';
 import { hashEmailKey, isValidEmailAddress, normalizeEmail } from '../utils/emailKey';
 import { isMediaRef, safeExternalUrl } from '../utils/safeUrl';
@@ -37,6 +42,8 @@ const SITE_CONFIG_COLLECTION = 'siteConfig';
 const SITE_CONFIG_DOC_ID = 'landing';
 const SITE_ACTIVITIES_COLLECTION = 'siteActivities';
 const SITE_APPS_COLLECTION = 'siteApps';
+const SITE_NEWS_COLLECTION = 'siteNews';
+const SITE_ACHIEVEMENTS_COLLECTION = 'siteAchievements';
 const ADMIN_USERS_COLLECTION = 'adminUsers';
 
 export const DEFAULT_APP_FALLBACK_MAP: Record<string, string> = {
@@ -155,6 +162,27 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
       SITE_FIELD_LIMITS.announcementLinkLabel,
       DEFAULT_SITE_CONFIG.announcementLinkLabel
     ),
+    orgchartPeriod: clampString(
+      raw.orgchartPeriod,
+      SITE_FIELD_LIMITS.orgchartPeriod,
+      DEFAULT_SITE_CONFIG.orgchartPeriod
+    ),
+    orgchartTitle: clampString(
+      raw.orgchartTitle,
+      SITE_FIELD_LIMITS.orgchartTitle,
+      DEFAULT_SITE_CONFIG.orgchartTitle
+    ),
+    orgchartDescription: clampString(
+      raw.orgchartDescription,
+      SITE_FIELD_LIMITS.orgchartDescription,
+      DEFAULT_SITE_CONFIG.orgchartDescription
+    ),
+    orgchartImageUrl: sanitizeImageRef(raw.orgchartImageUrl, ''),
+    orgchartNote: clampString(
+      raw.orgchartNote,
+      SITE_FIELD_LIMITS.orgchartNote,
+      DEFAULT_SITE_CONFIG.orgchartNote
+    ),
     approvalPortal: sanitizePortalLink(raw.approvalPortal, DEFAULT_SITE_CONFIG.approvalPortal),
     auditPortal: sanitizePortalLink(raw.auditPortal, DEFAULT_SITE_CONFIG.auditPortal),
     metrics: sanitizeMetrics(raw.metrics, DEFAULT_SITE_CONFIG.metrics),
@@ -248,6 +276,8 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
 
   const announcementUrlErr = validatePortalUrlInput(config.announcementUrl);
   if (announcementUrlErr) throw new Error(`Tautan Pengumuman: ${announcementUrlErr}`);
+  const orgchartImgErr = validateImageRefInput(config.orgchartImageUrl);
+  if (orgchartImgErr) throw new Error(`Bagan Orgchart: ${orgchartImgErr}`);
 
   const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
   const payload = {
@@ -281,6 +311,19 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
       SITE_FIELD_LIMITS.announcementLinkLabel,
       ''
     ),
+    orgchartPeriod: clampString(config.orgchartPeriod, SITE_FIELD_LIMITS.orgchartPeriod, ''),
+    orgchartTitle: clampString(
+      config.orgchartTitle,
+      SITE_FIELD_LIMITS.orgchartTitle,
+      DEFAULT_SITE_CONFIG.orgchartTitle
+    ),
+    orgchartDescription: clampString(
+      config.orgchartDescription,
+      SITE_FIELD_LIMITS.orgchartDescription,
+      ''
+    ),
+    orgchartImageUrl: config.orgchartImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
+    orgchartNote: clampString(config.orgchartNote, SITE_FIELD_LIMITS.orgchartNote, ''),
     approvalPortal: {
       title: clampString(config.approvalPortal.title, SITE_FIELD_LIMITS.portalTitle, 'Approval Portal') || 'Approval Portal',
       description: clampString(config.approvalPortal.description, SITE_FIELD_LIMITS.portalDescription, ''),
@@ -686,6 +729,334 @@ export async function seedDefaultAppsFromConfig(config: SiteConfig): Promise<Sit
       buttonLabel: item.buttonLabel,
       imageUrl: item.imageUrl,
       openInNewTab: item.openInNewTab,
+      order: item.order,
+      active: item.active,
+      isNew: true,
+    });
+    saved.push(res);
+  }
+  return saved;
+}
+
+// ------------------------------------------------------------------
+// Corporate News (/siteNews/{newsId})
+// ------------------------------------------------------------------
+function mapNewsDoc(id: string, data: Record<string, unknown>): SiteNewsItem {
+  const rawExternal = clampString(data.externalUrl, SITE_FIELD_LIMITS.portalUrl, '');
+  return {
+    id: clampString(data.id, 128, id) || id,
+    title: clampString(data.title, SITE_FIELD_LIMITS.newsTitle, 'Berita') || 'Berita',
+    category: clampString(data.category, SITE_FIELD_LIMITS.newsCategory, ''),
+    dateLabel: clampString(data.dateLabel, SITE_FIELD_LIMITS.newsDateLabel, ''),
+    summary: clampString(data.summary, SITE_FIELD_LIMITS.newsSummary, ''),
+    content: clampString(data.content, SITE_FIELD_LIMITS.newsContent, ''),
+    imageUrl: sanitizeImageRef(data.imageUrl, ''),
+    externalUrl: rawExternal ? safeExternalUrl(rawExternal) || '' : '',
+    order: typeof data.order === 'number' ? data.order : 0,
+    active: data.active !== false,
+    createdAt: toDateOrNull(data.createdAt),
+    updatedAt: toDateOrNull(data.updatedAt),
+    updatedBy: clampString(data.updatedBy, 160, ''),
+  };
+}
+
+export async function fetchPublicNews(): Promise<{ news: SiteNewsItem[]; fromServer: boolean }> {
+  try {
+    const q = query(
+      collection(db, SITE_NEWS_COLLECTION),
+      where('active', '==', true),
+      limit(MAX_SITE_NEWS)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return { news: [], fromServer: true };
+    }
+    const items = snap.docs
+      .map((d) => mapNewsDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, MAX_SITE_NEWS);
+    return { news: items, fromServer: true };
+  } catch (error) {
+    console.warn('Unable to load siteNews:', error);
+    return { news: [], fromServer: false };
+  }
+}
+
+export async function fetchAllNewsForAdmin(): Promise<SiteNewsItem[]> {
+  try {
+    const q = query(collection(db, SITE_NEWS_COLLECTION), limit(MAX_SITE_NEWS + 5));
+    const snap = await getDocs(q);
+    if (snap.empty) return [];
+    return snap.docs
+      .map((d) => mapNewsDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, SITE_NEWS_COLLECTION);
+  }
+}
+
+export async function saveSiteNews(
+  item: Omit<SiteNewsItem, 'createdAt' | 'updatedAt' | 'updatedBy'> & { isNew?: boolean }
+): Promise<SiteNewsItem> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Silakan masuk sebagai admin terlebih dahulu.');
+
+  const cleanTitle = clampString(item.title, SITE_FIELD_LIMITS.newsTitle, '');
+  if (!cleanTitle) throw new Error('Judul berita wajib diisi.');
+
+  const urlErr = validatePortalUrlInput(item.externalUrl);
+  if (urlErr) throw new Error(`Tautan sumber berita: ${urlErr}`);
+
+  const imgErr = validateImageRefInput(item.imageUrl);
+  if (imgErr) throw new Error(`Foto berita: ${imgErr}`);
+
+  const cleanId = item.id.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
+  const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
+  const order = Number.isFinite(item.order) ? Math.min(1000, Math.max(0, Math.round(item.order))) : 0;
+  const cleanCategory = clampString(item.category, SITE_FIELD_LIMITS.newsCategory, '');
+  const cleanDate = clampString(item.dateLabel, SITE_FIELD_LIMITS.newsDateLabel, '');
+  const cleanSummary = clampString(item.summary, SITE_FIELD_LIMITS.newsSummary, '');
+  const cleanContent = clampString(item.content, SITE_FIELD_LIMITS.newsContent, '');
+  const cleanImage = item.imageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl);
+  const cleanExternal = item.externalUrl.trim().slice(0, SITE_FIELD_LIMITS.portalUrl);
+  const path = `${SITE_NEWS_COLLECTION}/${cleanId}`;
+
+  try {
+    const docRef = doc(db, SITE_NEWS_COLLECTION, cleanId);
+    const existing = item.isNew ? null : await getDoc(docRef);
+
+    if (existing && existing.exists()) {
+      await updateDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        category: cleanCategory,
+        dateLabel: cleanDate,
+        summary: cleanSummary,
+        content: cleanContent,
+        imageUrl: cleanImage,
+        externalUrl: cleanExternal,
+        order,
+        active: Boolean(item.active),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } else {
+      const currentSnap = await getDocs(
+        query(collection(db, SITE_NEWS_COLLECTION), limit(MAX_SITE_NEWS + 1))
+      );
+      if (currentSnap.size >= MAX_SITE_NEWS && !currentSnap.docs.some((d) => d.id === cleanId)) {
+        throw new Error(`Maksimal ${MAX_SITE_NEWS} berita.`);
+      }
+      await setDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        category: cleanCategory,
+        dateLabel: cleanDate,
+        summary: cleanSummary,
+        content: cleanContent,
+        imageUrl: cleanImage,
+        externalUrl: cleanExternal,
+        order,
+        active: Boolean(item.active),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    }
+
+    return {
+      id: cleanId,
+      title: cleanTitle,
+      category: cleanCategory,
+      dateLabel: cleanDate,
+      summary: cleanSummary,
+      content: cleanContent,
+      imageUrl: cleanImage,
+      externalUrl: cleanExternal,
+      order,
+      active: Boolean(item.active),
+      updatedAt: new Date(),
+      updatedBy,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteSiteNews(id: string): Promise<void> {
+  const path = `${SITE_NEWS_COLLECTION}/${id}`;
+  try {
+    await deleteDoc(doc(db, SITE_NEWS_COLLECTION, id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ------------------------------------------------------------------
+// Awards & Achievements (/siteAchievements/{achievementId})
+// ------------------------------------------------------------------
+function mapAchievementDoc(id: string, data: Record<string, unknown>): SiteAchievementItem {
+  return {
+    id: clampString(data.id, 128, id) || id,
+    title: clampString(data.title, SITE_FIELD_LIMITS.achievementTitle, 'Penghargaan') || 'Penghargaan',
+    year: clampString(data.year, SITE_FIELD_LIMITS.achievementYear, ''),
+    issuer: clampString(data.issuer, SITE_FIELD_LIMITS.achievementIssuer, ''),
+    category: clampString(data.category, SITE_FIELD_LIMITS.achievementCategory, ''),
+    description: clampString(data.description, SITE_FIELD_LIMITS.achievementDescription, ''),
+    imageUrl: sanitizeImageRef(data.imageUrl, ''),
+    order: typeof data.order === 'number' ? data.order : 0,
+    active: data.active !== false,
+    createdAt: toDateOrNull(data.createdAt),
+    updatedAt: toDateOrNull(data.updatedAt),
+    updatedBy: clampString(data.updatedBy, 160, ''),
+  };
+}
+
+export async function fetchPublicAchievements(): Promise<{
+  achievements: SiteAchievementItem[];
+  fromServer: boolean;
+}> {
+  try {
+    const q = query(
+      collection(db, SITE_ACHIEVEMENTS_COLLECTION),
+      where('active', '==', true),
+      limit(MAX_SITE_ACHIEVEMENTS)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return {
+        achievements: DEFAULT_ACHIEVEMENTS.map((item) => ({ ...item })),
+        fromServer: false,
+      };
+    }
+    const items = snap.docs
+      .map((d) => mapAchievementDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, MAX_SITE_ACHIEVEMENTS);
+    return { achievements: items, fromServer: true };
+  } catch (error) {
+    console.warn('Unable to load siteAchievements, using defaults:', error);
+    return {
+      achievements: DEFAULT_ACHIEVEMENTS.map((item) => ({ ...item })),
+      fromServer: false,
+    };
+  }
+}
+
+export async function fetchAllAchievementsForAdmin(): Promise<SiteAchievementItem[]> {
+  try {
+    const q = query(collection(db, SITE_ACHIEVEMENTS_COLLECTION), limit(MAX_SITE_ACHIEVEMENTS + 5));
+    const snap = await getDocs(q);
+    if (snap.empty) return [];
+    return snap.docs
+      .map((d) => mapAchievementDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, SITE_ACHIEVEMENTS_COLLECTION);
+  }
+}
+
+export async function saveSiteAchievement(
+  item: Omit<SiteAchievementItem, 'createdAt' | 'updatedAt' | 'updatedBy'> & { isNew?: boolean }
+): Promise<SiteAchievementItem> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Silakan masuk sebagai admin terlebih dahulu.');
+
+  const cleanTitle = clampString(item.title, SITE_FIELD_LIMITS.achievementTitle, '');
+  if (!cleanTitle) throw new Error('Nama penghargaan / pencapaian wajib diisi.');
+
+  const imgErr = validateImageRefInput(item.imageUrl);
+  if (imgErr) throw new Error(`Foto penghargaan: ${imgErr}`);
+
+  const cleanId = item.id.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
+  const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
+  const order = Number.isFinite(item.order) ? Math.min(1000, Math.max(0, Math.round(item.order))) : 0;
+  const cleanYear = clampString(item.year, SITE_FIELD_LIMITS.achievementYear, '');
+  const cleanIssuer = clampString(item.issuer, SITE_FIELD_LIMITS.achievementIssuer, '');
+  const cleanCategory = clampString(item.category, SITE_FIELD_LIMITS.achievementCategory, '');
+  const cleanDesc = clampString(item.description, SITE_FIELD_LIMITS.achievementDescription, '');
+  const cleanImage = item.imageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl);
+  const path = `${SITE_ACHIEVEMENTS_COLLECTION}/${cleanId}`;
+
+  try {
+    const docRef = doc(db, SITE_ACHIEVEMENTS_COLLECTION, cleanId);
+    const existing = item.isNew ? null : await getDoc(docRef);
+
+    if (existing && existing.exists()) {
+      await updateDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        year: cleanYear,
+        issuer: cleanIssuer,
+        category: cleanCategory,
+        description: cleanDesc,
+        imageUrl: cleanImage,
+        order,
+        active: Boolean(item.active),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } else {
+      const currentSnap = await getDocs(
+        query(collection(db, SITE_ACHIEVEMENTS_COLLECTION), limit(MAX_SITE_ACHIEVEMENTS + 1))
+      );
+      if (currentSnap.size >= MAX_SITE_ACHIEVEMENTS && !currentSnap.docs.some((d) => d.id === cleanId)) {
+        throw new Error(`Maksimal ${MAX_SITE_ACHIEVEMENTS} pencapaian.`);
+      }
+      await setDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        year: cleanYear,
+        issuer: cleanIssuer,
+        category: cleanCategory,
+        description: cleanDesc,
+        imageUrl: cleanImage,
+        order,
+        active: Boolean(item.active),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    }
+
+    return {
+      id: cleanId,
+      title: cleanTitle,
+      year: cleanYear,
+      issuer: cleanIssuer,
+      category: cleanCategory,
+      description: cleanDesc,
+      imageUrl: cleanImage,
+      order,
+      active: Boolean(item.active),
+      updatedAt: new Date(),
+      updatedBy,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteSiteAchievement(id: string): Promise<void> {
+  const path = `${SITE_ACHIEVEMENTS_COLLECTION}/${id}`;
+  try {
+    await deleteDoc(doc(db, SITE_ACHIEVEMENTS_COLLECTION, id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDefaultAchievements(): Promise<SiteAchievementItem[]> {
+  const saved: SiteAchievementItem[] = [];
+  for (const item of DEFAULT_ACHIEVEMENTS) {
+    const res = await saveSiteAchievement({
+      id: item.id,
+      title: item.title,
+      year: item.year,
+      issuer: item.issuer,
+      category: item.category,
+      description: item.description,
+      imageUrl: item.imageUrl,
       order: item.order,
       active: item.active,
       isNew: true,

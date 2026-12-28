@@ -130,6 +130,7 @@ service cloud.firestore {
           'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
           'activitiesSectionTitle', 'activitiesSectionSubtitle',
           'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
+          'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote',
           'approvalPortal', 'auditPortal',
           'metrics', 'governanceTitle', 'governanceBody',
           'contactEmail', 'contactAddress', 'footerNote',
@@ -153,6 +154,11 @@ service cloud.firestore {
         && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
         && (!('announcementUrl' in data) || isSafeWebUrl(data.announcementUrl, 600))
         && (!('announcementLinkLabel' in data) || (data.announcementLinkLabel is string && data.announcementLinkLabel.size() <= 40))
+        && (!('orgchartPeriod' in data) || (data.orgchartPeriod is string && data.orgchartPeriod.size() <= 40))
+        && (!('orgchartTitle' in data) || (data.orgchartTitle is string && data.orgchartTitle.size() <= 120))
+        && (!('orgchartDescription' in data) || (data.orgchartDescription is string && data.orgchartDescription.size() <= 320))
+        && (!('orgchartImageUrl' in data) || isSafeImageRef(data.orgchartImageUrl, 600))
+        && (!('orgchartNote' in data) || (data.orgchartNote is string && data.orgchartNote.size() <= 120))
         && isValidPortalLink(data.approvalPortal)
         && isValidPortalLink(data.auditPortal)
         && isValidMetricsList(data.metrics)
@@ -205,6 +211,53 @@ service cloud.firestore {
         && data.buttonLabel is string && data.buttonLabel.size() >= 1 && data.buttonLabel.size() <= 48
         && isSafeImageRef(data.imageUrl, 600)
         && data.openInNewTab is bool
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSiteNews(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'dateLabel', 'summary', 'content',
+          'imageUrl', 'externalUrl', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'dateLabel', 'summary', 'content',
+          'imageUrl', 'externalUrl', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() <= 40
+        && data.dateLabel is string && data.dateLabel.size() <= 40
+        && data.summary is string && data.summary.size() <= 260
+        && data.content is string && data.content.size() <= 2000
+        && isSafeImageRef(data.imageUrl, 600)
+        && isSafeWebUrl(data.externalUrl, 600)
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSiteAchievement(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'year', 'issuer', 'category', 'description',
+          'imageUrl', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'year', 'issuer', 'category', 'description',
+          'imageUrl', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.year is string && data.year.size() <= 16
+        && data.issuer is string && data.issuer.size() <= 120
+        && data.category is string && data.category.size() <= 60
+        && data.description is string && data.description.size() <= 400
+        && isSafeImageRef(data.imageUrl, 600)
         && data.order is number && data.order >= 0 && data.order <= 1000
         && data.active is bool
         && data.createdAt is timestamp
@@ -312,6 +365,58 @@ service cloud.firestore {
         && isAdmin();
 
       allow delete: if isValidId(appId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /siteNews/{newsId} — Corporate News & Updates
+    // ------------------------------------------------------------------
+    match /siteNews/{newsId} {
+      allow get: if isValidId(newsId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(newsId)
+        && isVerified()
+        && isValidSiteNews(incoming())
+        && incoming().id == newsId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(newsId)
+        && isVerified()
+        && isValidSiteNews(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(newsId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /siteAchievements/{achievementId} — Awards & Achievements
+    // ------------------------------------------------------------------
+    match /siteAchievements/{achievementId} {
+      allow get: if isValidId(achievementId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(achievementId)
+        && isVerified()
+        && isValidSiteAchievement(incoming())
+        && incoming().id == achievementId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(achievementId)
+        && isVerified()
+        && isValidSiteAchievement(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(achievementId) && isVerified() && isAdmin();
     }
 
     // ------------------------------------------------------------------

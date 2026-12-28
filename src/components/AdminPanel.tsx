@@ -10,11 +10,14 @@ import {
   Link2,
   Loader2,
   LogOut,
+  Network,
+  Newspaper,
   Pencil,
   Plus,
   RotateCcw,
   Save,
   Trash2,
+  Trophy,
   Upload,
   UserPlus,
   Users,
@@ -27,29 +30,41 @@ import briefingImg from '../assets/images/activity_safety_briefing_1798354597667
 import {
   ActivitySlide,
   AdminUserEntry,
+  DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_SITE_CONFIG,
   MAX_ACTIVITY_SLIDES,
+  MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
+  MAX_SITE_NEWS,
   OWNER_ADMIN_EMAILS,
   SITE_FIELD_LIMITS,
+  SiteAchievementItem,
   SiteAppItem,
   SiteConfig,
+  SiteNewsItem,
 } from '../types/site';
 import {
   addAdminUser,
   buildDefaultAppsFromConfig,
   DEFAULT_APP_FALLBACK_MAP,
   deleteActivitySlide,
+  deleteSiteAchievement,
   deleteSiteApp,
+  deleteSiteNews,
+  fetchAllAchievementsForAdmin,
   fetchAllActivitiesForAdmin,
   fetchAllAppsForAdmin,
+  fetchAllNewsForAdmin,
   listAdminUsers,
   removeAdminUser,
   saveActivitySlide,
+  saveSiteAchievement,
   saveSiteApp,
   saveSiteConfig,
+  saveSiteNews,
+  seedDefaultAchievements,
   seedDefaultActivitiesToFirestore,
   seedDefaultAppsFromConfig,
   updateAdminUserStatus,
@@ -60,8 +75,9 @@ import { deleteSiteMedia, uploadSiteMedia } from '../services/mediaService';
 import { safeExternalUrl } from '../utils/safeUrl';
 import { ConfirmModal } from './ConfirmModal';
 import { ResolvedImage } from './ResolvedImage';
+import { OrgchartDiagram } from './OrgchartDiagram';
 
-type AdminTab = 'apps' | 'media' | 'content' | 'admins';
+type AdminTab = 'apps' | 'orgchart' | 'news' | 'achievements' | 'media' | 'content' | 'admins';
 
 interface AdminPanelProps {
   currentUser: User;
@@ -69,9 +85,13 @@ interface AdminPanelProps {
   config: SiteConfig;
   apps: SiteAppItem[];
   activities: ActivitySlide[];
+  news: SiteNewsItem[];
+  achievements: SiteAchievementItem[];
   onConfigSaved: (next: SiteConfig) => void;
   onAppsChanged: (next: SiteAppItem[]) => void;
   onActivitiesChanged: (next: ActivitySlide[]) => void;
+  onNewsChanged: (next: SiteNewsItem[]) => void;
+  onAchievementsChanged: (next: SiteAchievementItem[]) => void;
   onBackToSite: () => void;
   onSignOut: () => void;
   pushToast: (title: string, message: string, severity: 'info' | 'warning' | 'success' | 'critical') => void;
@@ -218,9 +238,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   config,
   apps,
   activities,
+  news,
+  achievements,
   onConfigSaved,
   onAppsChanged,
   onActivitiesChanged,
+  onNewsChanged,
+  onAchievementsChanged,
   onBackToSite,
   onSignOut,
   pushToast,
@@ -275,6 +299,54 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const actFileInputRef = useRef<HTMLInputElement | null>(null);
   const [deleteActTarget, setDeleteActTarget] = useState<ActivitySlide | null>(null);
   const [deletingAct, setDeletingAct] = useState(false);
+
+  // Orgchart custom image upload state
+  const [orgchartUploading, setOrgchartUploading] = useState(false);
+  const [orgchartUploadError, setOrgchartUploadError] = useState<string | null>(null);
+  const orgchartFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Corporate News admin state
+  const [adminNews, setAdminNews] = useState<SiteNewsItem[]>(news);
+  const [loadingNews, setLoadingNews] = useState(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
+  const [newsFormOpen, setNewsFormOpen] = useState(false);
+  const [editingNewsId, setEditingNewsId] = useState<string | null>(null);
+  const [newsTitle, setNewsTitle] = useState('');
+  const [newsCategory, setNewsCategory] = useState('');
+  const [newsDateLabel, setNewsDateLabel] = useState('');
+  const [newsSummary, setNewsSummary] = useState('');
+  const [newsContent, setNewsContent] = useState('');
+  const [newsExternalUrl, setNewsExternalUrl] = useState('');
+  const [newsImageUrl, setNewsImageUrl] = useState('');
+  const [newsOrder, setNewsOrder] = useState(1);
+  const [newsActive, setNewsActive] = useState(true);
+  const [newsUploading, setNewsUploading] = useState(false);
+  const [newsSaving, setNewsSaving] = useState(false);
+  const newsFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [deleteNewsTarget, setDeleteNewsTarget] = useState<SiteNewsItem | null>(null);
+  const [deletingNews, setDeletingNews] = useState(false);
+
+  // Achievements admin state
+  const [adminAchievements, setAdminAchievements] = useState<SiteAchievementItem[]>(achievements);
+  const [achievementsSeeded, setAchievementsSeeded] = useState(false);
+  const [loadingAchievements, setLoadingAchievements] = useState(false);
+  const [seedingAchievements, setSeedingAchievements] = useState(false);
+  const [achievementError, setAchievementError] = useState<string | null>(null);
+  const [achFormOpen, setAchFormOpen] = useState(false);
+  const [editingAchId, setEditingAchId] = useState<string | null>(null);
+  const [achTitle, setAchTitle] = useState('');
+  const [achYear, setAchYear] = useState('');
+  const [achIssuer, setAchIssuer] = useState('');
+  const [achCategory, setAchCategory] = useState('');
+  const [achDesc, setAchDesc] = useState('');
+  const [achImageUrl, setAchImageUrl] = useState('');
+  const [achOrder, setAchOrder] = useState(1);
+  const [achActive, setAchActive] = useState(true);
+  const [achUploading, setAchUploading] = useState(false);
+  const [achSaving, setAchSaving] = useState(false);
+  const achFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [deleteAchTarget, setDeleteAchTarget] = useState<SiteAchievementItem | null>(null);
+  const [deletingAch, setDeletingAch] = useState(false);
 
   // Admin list management (Owner only)
   const [adminUsers, setAdminUsers] = useState<AdminUserEntry[]>([]);
@@ -345,6 +417,54 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [activeTab]);
 
   useEffect(() => {
+    if (activeTab !== 'news') return;
+    let active = true;
+    setLoadingNews(true);
+    setNewsError(null);
+    fetchAllNewsForAdmin()
+      .then((rows) => {
+        if (!active) return;
+        setAdminNews(rows);
+      })
+      .catch(() => {
+        if (active) setNewsError('Gagal memuat daftar berita dari server.');
+      })
+      .finally(() => {
+        if (active) setLoadingNews(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'achievements') return;
+    let active = true;
+    setLoadingAchievements(true);
+    setAchievementError(null);
+    fetchAllAchievementsForAdmin()
+      .then((rows) => {
+        if (!active) return;
+        if (rows.length > 0) {
+          setAdminAchievements(rows);
+          setAchievementsSeeded(true);
+        } else {
+          setAdminAchievements(DEFAULT_ACHIEVEMENTS.map((item) => ({ ...item })));
+          setAchievementsSeeded(false);
+        }
+      })
+      .catch(() => {
+        if (active) setAchievementError('Gagal memuat daftar pencapaian dari server.');
+      })
+      .finally(() => {
+        if (active) setLoadingAchievements(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
     if (!isOwner || activeTab !== 'admins') return;
     let active = true;
     setLoadingAdmins(true);
@@ -368,8 +488,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     [draft.announcementUrl]
   );
   const heroImgError = useMemo(() => validateImageRefInput(draft.heroImageUrl), [draft.heroImageUrl]);
+  const orgchartImgError = useMemo(
+    () => validateImageRefInput(draft.orgchartImageUrl),
+    [draft.orgchartImageUrl]
+  );
 
-  const hasValidationError = Boolean(announcementUrlError || heroImgError);
+  const hasValidationError = Boolean(announcementUrlError || heroImgError || orgchartImgError);
 
   const isDirty = useMemo(() => {
     const pick = (c: SiteConfig) =>
@@ -390,6 +514,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         announcementLabel: c.announcementLabel,
         announcementUrl: c.announcementUrl,
         announcementLinkLabel: c.announcementLinkLabel,
+        orgchartPeriod: c.orgchartPeriod,
+        orgchartTitle: c.orgchartTitle,
+        orgchartDescription: c.orgchartDescription,
+        orgchartImageUrl: c.orgchartImageUrl,
+        orgchartNote: c.orgchartNote,
         metrics: c.metrics,
         governanceTitle: c.governanceTitle,
         governanceBody: c.governanceBody,
@@ -414,8 +543,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     onActivitiesChanged(visible);
   };
 
+  const syncPublicNews = (allRows: SiteNewsItem[]) => {
+    const visible = allRows
+      .filter((item) => item.active)
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    onNewsChanged(visible);
+  };
+
+  const syncPublicAchievements = (allRows: SiteAchievementItem[]) => {
+    const visible = allRows
+      .filter((item) => item.active)
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    onAchievementsChanged(visible);
+  };
+
   const handleSave = async () => {
     setSaveError(null);
+    if (orgchartImgError) {
+      setActiveTab('orgchart');
+      setSaveError(`Orgchart: ${orgchartImgError}`);
+      return;
+    }
     if (heroImgError) {
       setActiveTab('media');
       setSaveError(heroImgError);
@@ -872,6 +1020,388 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // Orgchart image upload helper
+  const handleOrgchartFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setOrgchartUploadError(null);
+    setOrgchartUploading(true);
+    try {
+      const { ref } = await uploadSiteMedia('orgchart-main', file);
+      setDraft((prev) => ({ ...prev, orgchartImageUrl: ref }));
+      pushToast(
+        'Gambar orgchart diunggah',
+        'Klik Simpan Perubahan untuk menerapkan bagan baru ke halaman depan.',
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah gambar orgchart.';
+      setOrgchartUploadError(msg);
+      pushToast('Gagal mengunggah', msg, 'critical');
+    } finally {
+      setOrgchartUploading(false);
+    }
+  };
+
+  // News CRUD helpers
+  const openAddNewsForm = () => {
+    if (adminNews.length >= MAX_SITE_NEWS) {
+      setNewsError(`Maksimal ${MAX_SITE_NEWS} berita. Hapus berita lama terlebih dahulu.`);
+      return;
+    }
+    const nextOrder = adminNews.length > 0 ? Math.max(...adminNews.map((n) => n.order)) + 1 : 1;
+    setEditingNewsId(null);
+    setNewsTitle('');
+    setNewsCategory('Informasi');
+    setNewsDateLabel('');
+    setNewsSummary('');
+    setNewsContent('');
+    setNewsExternalUrl('');
+    setNewsImageUrl('');
+    setNewsOrder(nextOrder);
+    setNewsActive(true);
+    setNewsError(null);
+    setNewsFormOpen(true);
+  };
+
+  const openEditNewsForm = (item: SiteNewsItem) => {
+    setEditingNewsId(item.id);
+    setNewsTitle(item.title);
+    setNewsCategory(item.category);
+    setNewsDateLabel(item.dateLabel);
+    setNewsSummary(item.summary);
+    setNewsContent(item.content);
+    setNewsExternalUrl(item.externalUrl);
+    setNewsImageUrl(item.imageUrl);
+    setNewsOrder(item.order);
+    setNewsActive(item.active);
+    setNewsError(null);
+    setNewsFormOpen(true);
+  };
+
+  const handleNewsFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setNewsError(null);
+    setNewsUploading(true);
+    try {
+      const mediaId = editingNewsId ? `news-${editingNewsId}` : `news-${Date.now()}`;
+      const { ref } = await uploadSiteMedia(mediaId, file);
+      setNewsImageUrl(ref);
+      pushToast('Foto berita diunggah', 'Klik Simpan Berita untuk menyimpannya.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto berita.';
+      setNewsError(msg);
+      pushToast('Gagal mengunggah', msg, 'critical');
+    } finally {
+      setNewsUploading(false);
+    }
+  };
+
+  const handleSaveNews = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewsError(null);
+    if (!newsTitle.trim()) {
+      setNewsError('Judul berita wajib diisi.');
+      return;
+    }
+    const urlErr = validatePortalUrlInput(newsExternalUrl);
+    if (urlErr) {
+      setNewsError(`Tautan sumber: ${urlErr}`);
+      return;
+    }
+    const imgErr = validateImageRefInput(newsImageUrl);
+    if (imgErr) {
+      setNewsError(`Foto berita: ${imgErr}`);
+      return;
+    }
+    setNewsSaving(true);
+    try {
+      const id = editingNewsId || `berita-${Date.now()}`;
+      const saved = await saveSiteNews({
+        id,
+        title: newsTitle,
+        category: newsCategory,
+        dateLabel: newsDateLabel,
+        summary: newsSummary,
+        content: newsContent,
+        imageUrl: newsImageUrl,
+        externalUrl: newsExternalUrl,
+        order: newsOrder,
+        active: newsActive,
+        isNew: !editingNewsId,
+      });
+      const nextList = [
+        ...adminNews.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminNews(nextList);
+      syncPublicNews(nextList);
+      setNewsFormOpen(false);
+      pushToast(
+        editingNewsId ? 'Berita diperbarui' : 'Berita diterbitkan',
+        'Daftar berita pada halaman depan telah diperbarui.',
+        'success'
+      );
+    } catch (err) {
+      setNewsError(err instanceof Error ? err.message : 'Gagal menyimpan berita.');
+    } finally {
+      setNewsSaving(false);
+    }
+  };
+
+  const handleMoveNews = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= adminNews.length) return;
+    setNewsError(null);
+    try {
+      const swapped = [...adminNews];
+      const temp = swapped[index];
+      swapped[index] = swapped[targetIdx];
+      swapped[targetIdx] = temp;
+      const updated: SiteNewsItem[] = [];
+      for (let i = 0; i < swapped.length; i += 1) {
+        const saved = await saveSiteNews({ ...swapped[i], order: i + 1 });
+        updated.push(saved);
+      }
+      setAdminNews(updated);
+      syncPublicNews(updated);
+      pushToast('Urutan diperbarui', 'Urutan berita telah disimpan.', 'info');
+    } catch (err) {
+      setNewsError(err instanceof Error ? err.message : 'Gagal mengubah urutan berita.');
+    }
+  };
+
+  const handleToggleNewsActive = async (item: SiteNewsItem) => {
+    setNewsError(null);
+    try {
+      const saved = await saveSiteNews({ ...item, active: !item.active });
+      const nextList = adminNews
+        .map((row) => (row.id === saved.id ? saved : row))
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminNews(nextList);
+      syncPublicNews(nextList);
+      pushToast(saved.active ? 'Berita ditampilkan' : 'Berita disembunyikan', saved.title, 'info');
+    } catch (err) {
+      setNewsError(err instanceof Error ? err.message : 'Gagal memperbarui status berita.');
+    }
+  };
+
+  const handleConfirmDeleteNews = async () => {
+    if (!deleteNewsTarget) return;
+    setDeletingNews(true);
+    setNewsError(null);
+    try {
+      await deleteSiteNews(deleteNewsTarget.id);
+      await deleteSiteMedia(deleteNewsTarget.imageUrl).catch(() => {});
+      const nextList = adminNews.filter((item) => item.id !== deleteNewsTarget.id);
+      setAdminNews(nextList);
+      syncPublicNews(nextList);
+      setDeleteNewsTarget(null);
+      pushToast('Berita dihapus', 'Berita telah dihapus dari halaman depan.', 'info');
+    } catch (err) {
+      setNewsError(err instanceof Error ? err.message : 'Gagal menghapus berita.');
+    } finally {
+      setDeletingNews(false);
+    }
+  };
+
+  // Achievements CRUD helpers
+  const handleSeedDefaultAchievements = async () => {
+    setSeedingAchievements(true);
+    setAchievementError(null);
+    try {
+      const saved = await seedDefaultAchievements();
+      setAdminAchievements(saved);
+      setAchievementsSeeded(true);
+      syncPublicAchievements(saved);
+      pushToast('Pencapaian diaktifkan', 'Subroto Award dan data awal siap diubah atau ditambah.', 'success');
+    } catch (err) {
+      setAchievementError(err instanceof Error ? err.message : 'Gagal mengaktifkan data pencapaian.');
+    } finally {
+      setSeedingAchievements(false);
+    }
+  };
+
+  const openAddAchievementForm = () => {
+    if (adminAchievements.length >= MAX_SITE_ACHIEVEMENTS) {
+      setAchievementError(`Maksimal ${MAX_SITE_ACHIEVEMENTS} pencapaian.`);
+      return;
+    }
+    const nextOrder =
+      adminAchievements.length > 0 ? Math.max(...adminAchievements.map((a) => a.order)) + 1 : 1;
+    setEditingAchId(null);
+    setAchTitle('');
+    setAchYear('');
+    setAchIssuer('');
+    setAchCategory('Penghargaan');
+    setAchDesc('');
+    setAchImageUrl('');
+    setAchOrder(nextOrder);
+    setAchActive(true);
+    setAchievementError(null);
+    setAchFormOpen(true);
+  };
+
+  const openEditAchievementForm = (item: SiteAchievementItem) => {
+    setEditingAchId(item.id);
+    setAchTitle(item.title);
+    setAchYear(item.year);
+    setAchIssuer(item.issuer);
+    setAchCategory(item.category);
+    setAchDesc(item.description);
+    setAchImageUrl(item.imageUrl);
+    setAchOrder(item.order);
+    setAchActive(item.active);
+    setAchievementError(null);
+    setAchFormOpen(true);
+  };
+
+  const handleAchFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAchievementError(null);
+    setAchUploading(true);
+    try {
+      const mediaId = editingAchId ? `ach-${editingAchId}` : `ach-${Date.now()}`;
+      const { ref } = await uploadSiteMedia(mediaId, file);
+      setAchImageUrl(ref);
+      pushToast('Foto penghargaan diunggah', 'Klik Simpan Pencapaian untuk menyimpannya.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto penghargaan.';
+      setAchievementError(msg);
+      pushToast('Gagal mengunggah', msg, 'critical');
+    } finally {
+      setAchUploading(false);
+    }
+  };
+
+  const handleSaveAchievement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAchievementError(null);
+    if (!achTitle.trim()) {
+      setAchievementError('Nama penghargaan wajib diisi.');
+      return;
+    }
+    const imgErr = validateImageRefInput(achImageUrl);
+    if (imgErr) {
+      setAchievementError(`Foto penghargaan: ${imgErr}`);
+      return;
+    }
+    setAchSaving(true);
+    try {
+      let baseList = adminAchievements;
+      if (!achievementsSeeded) {
+        baseList = await seedDefaultAchievements();
+        setAchievementsSeeded(true);
+      }
+      const id = editingAchId || `ach-${Date.now()}`;
+      const saved = await saveSiteAchievement({
+        id,
+        title: achTitle,
+        year: achYear,
+        issuer: achIssuer,
+        category: achCategory,
+        description: achDesc,
+        imageUrl: achImageUrl,
+        order: achOrder,
+        active: achActive,
+        isNew: !editingAchId,
+      });
+      const nextList = [
+        ...baseList.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminAchievements(nextList);
+      syncPublicAchievements(nextList);
+      setAchFormOpen(false);
+      pushToast(
+        editingAchId ? 'Pencapaian diperbarui' : 'Pencapaian ditambahkan',
+        'Perubahan telah tampil pada halaman depan.',
+        'success'
+      );
+    } catch (err) {
+      setAchievementError(err instanceof Error ? err.message : 'Gagal menyimpan pencapaian.');
+    } finally {
+      setAchSaving(false);
+    }
+  };
+
+  const handleMoveAchievement = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= adminAchievements.length) return;
+    setAchievementError(null);
+    try {
+      let current = [...adminAchievements];
+      if (!achievementsSeeded) {
+        current = await seedDefaultAchievements();
+        setAchievementsSeeded(true);
+      }
+      const swapped = [...current];
+      const temp = swapped[index];
+      swapped[index] = swapped[targetIdx];
+      swapped[targetIdx] = temp;
+      const updated: SiteAchievementItem[] = [];
+      for (let i = 0; i < swapped.length; i += 1) {
+        const saved = await saveSiteAchievement({ ...swapped[i], order: i + 1 });
+        updated.push(saved);
+      }
+      setAdminAchievements(updated);
+      syncPublicAchievements(updated);
+      pushToast('Urutan diperbarui', 'Urutan pencapaian telah disimpan.', 'info');
+    } catch (err) {
+      setAchievementError(err instanceof Error ? err.message : 'Gagal mengubah urutan pencapaian.');
+    }
+  };
+
+  const handleToggleAchievementActive = async (item: SiteAchievementItem) => {
+    setAchievementError(null);
+    try {
+      let baseList = adminAchievements;
+      if (!achievementsSeeded) {
+        baseList = await seedDefaultAchievements();
+        setAchievementsSeeded(true);
+      }
+      const saved = await saveSiteAchievement({ ...item, active: !item.active });
+      const nextList = baseList
+        .map((row) => (row.id === saved.id ? saved : row))
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminAchievements(nextList);
+      syncPublicAchievements(nextList);
+      pushToast(
+        saved.active ? 'Pencapaian ditampilkan' : 'Pencapaian disembunyikan',
+        saved.title,
+        'info'
+      );
+    } catch (err) {
+      setAchievementError(err instanceof Error ? err.message : 'Gagal memperbarui status pencapaian.');
+    }
+  };
+
+  const handleConfirmDeleteAchievement = async () => {
+    if (!deleteAchTarget) return;
+    setDeletingAch(true);
+    setAchievementError(null);
+    try {
+      if (achievementsSeeded) {
+        await deleteSiteAchievement(deleteAchTarget.id);
+        await deleteSiteMedia(deleteAchTarget.imageUrl).catch(() => {});
+      }
+      const nextList = adminAchievements.filter((item) => item.id !== deleteAchTarget.id);
+      setAdminAchievements(nextList);
+      syncPublicAchievements(nextList);
+      setDeleteAchTarget(null);
+      pushToast('Pencapaian dihapus', 'Item telah dihapus dari bagian Pencapaian.', 'info');
+    } catch (err) {
+      setAchievementError(err instanceof Error ? err.message : 'Gagal menghapus pencapaian.');
+    } finally {
+      setDeletingAch(false);
+    }
+  };
+
   // Admin allowlist helpers
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -988,7 +1518,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
           </div>
 
-          {activeTab !== 'admins' && activeTab !== 'apps' && (
+          {(activeTab === 'orgchart' || activeTab === 'media' || activeTab === 'content') && (
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
@@ -1022,7 +1552,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             role="tab"
             aria-selected={activeTab === 'apps'}
             onClick={() => setActiveTab('apps')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'apps'
                 ? 'bg-white text-[#0B1426] shadow-sm'
                 : 'text-slate-600 hover:text-[#0B1426]'
@@ -1035,9 +1565,54 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'orgchart'}
+            onClick={() => setActiveTab('orgchart')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'orgchart'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <Network className="w-4 h-4" />
+            <span>Orgchart</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'news'}
+            onClick={() => setActiveTab('news')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'news'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <Newspaper className="w-4 h-4" />
+            <span>Berita</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'achievements'}
+            onClick={() => setActiveTab('achievements')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'achievements'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Pencapaian</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'media'}
             onClick={() => setActiveTab('media')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'media'
                 ? 'bg-white text-[#0B1426] shadow-sm'
                 : 'text-slate-600 hover:text-[#0B1426]'
@@ -1052,7 +1627,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             role="tab"
             aria-selected={activeTab === 'content'}
             onClick={() => setActiveTab('content')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'content'
                 ? 'bg-white text-[#0B1426] shadow-sm'
                 : 'text-slate-600 hover:text-[#0B1426]'
@@ -1068,7 +1643,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               role="tab"
               aria-selected={activeTab === 'admins'}
               onClick={() => setActiveTab('admins')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'admins'
                   ? 'bg-white text-[#0B1426] shadow-sm'
                   : 'text-slate-600 hover:text-[#0B1426]'
@@ -1254,6 +1829,473 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: Orgchart */}
+        {activeTab === 'orgchart' && (
+          <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                  Pengaturan Struktur Organisasi (Orgchart)
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Ubah periode tahun berlaku, judul, dasar regulasi, atau unggah gambar bagan baru jika terjadi perubahan struktur. Klik{' '}
+                  <span className="font-semibold text-[#0B1426]">Simpan Perubahan</span> untuk menerapkan.
+                </p>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Periode Tahun
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.orgchartPeriod}
+                    maxLength={SITE_FIELD_LIMITS.orgchartPeriod}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, orgchartPeriod: e.target.value }))
+                    }
+                    placeholder="Contoh: Periode 2026–2027"
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Dasar Regulasi / Keterangan SK
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.orgchartNote}
+                    maxLength={SITE_FIELD_LIMITS.orgchartNote}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, orgchartNote: e.target.value }))
+                    }
+                    placeholder="Contoh: PERMEN ESDM No. 10 Tahun 2021"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Bagian Orgchart
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.orgchartTitle}
+                    maxLength={SITE_FIELD_LIMITS.orgchartTitle}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, orgchartTitle: e.target.value }))
+                    }
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Deskripsi Singkat
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draft.orgchartDescription}
+                    maxLength={SITE_FIELD_LIMITS.orgchartDescription}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, orgchartDescription: e.target.value }))
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Bagan Struktur Organisasi
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Saat dikosongkan, website menampilkan bagan resmi bawaan (PJBU, PJK2, Ad-Hoc, Auditor SMK2, dll.). Anda dapat mengunggah gambar bagan baru untuk menggantinya di periode mendatang.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    ref={orgchartFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleOrgchartFileUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={orgchartUploading}
+                    onClick={() => orgchartFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {orgchartUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{orgchartUploading ? 'Mengunggah...' : 'Unggah Gambar Baru'}</span>
+                  </button>
+                  {draft.orgchartImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((prev) => ({ ...prev, orgchartImageUrl: '' }))}
+                      className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap"
+                    >
+                      Pakai Bagan Bawaan
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <input
+                  type="text"
+                  value={draft.orgchartImageUrl}
+                  maxLength={SITE_FIELD_LIMITS.imageUrl}
+                  onChange={(e) => {
+                    setOrgchartUploadError(null);
+                    setDraft((prev) => ({ ...prev, orgchartImageUrl: e.target.value }));
+                  }}
+                  placeholder="Opsional: tempel URL gambar orgchart https://..."
+                  className={`w-full h-9 px-3 text-xs font-mono border rounded-lg ${
+                    orgchartImgError ? 'border-red-400' : 'border-slate-300 focus:border-[#0B1426]'
+                  }`}
+                />
+                {(orgchartUploadError || orgchartImgError) && (
+                  <p className="mt-1.5 text-xs text-[#C8102E]">
+                    {orgchartUploadError || orgchartImgError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-6 border border-slate-200 rounded-xl p-4 sm:p-6 bg-slate-50/50 overflow-x-auto">
+                {draft.orgchartImageUrl.trim() ? (
+                  <ResolvedImage
+                    imageRef={draft.orgchartImageUrl}
+                    alt="Pratinjau Orgchart"
+                    className="w-full max-h-[560px] object-contain mx-auto bg-white rounded-lg"
+                  />
+                ) : (
+                  <OrgchartDiagram
+                    companyName={draft.companyName}
+                    note={draft.orgchartNote}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: Berita */}
+        {activeTab === 'news' && (
+          <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Berita &amp; Informasi Lainnya
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Publikasikan berita, pembaruan kegiatan, atau pengumuman perusahaan (maksimal{' '}
+                    <span className="font-semibold text-[#0B1426]">{MAX_SITE_NEWS} berita</span>).{' '}
+                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                      [{adminNews.length} / {MAX_SITE_NEWS}]
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={adminNews.length >= MAX_SITE_NEWS}
+                  onClick={openAddNewsForm}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{adminNews.length >= MAX_SITE_NEWS ? `Maks. ${MAX_SITE_NEWS} Berita` : 'Tambah Berita'}</span>
+                </button>
+              </div>
+
+              {newsError && (
+                <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{newsError}</span>
+                </div>
+              )}
+
+              {loadingNews ? (
+                <div className="px-6 py-10 text-sm text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat daftar berita...</span>
+                </div>
+              ) : adminNews.length === 0 ? (
+                <div className="px-6 py-10 text-sm text-slate-500">
+                  Belum ada berita dipublikasikan. Klik <span className="font-semibold">Tambah Berita</span> untuk menerbitkan berita pertama.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {adminNews.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
+                    >
+                      <div className="w-full sm:w-32 aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                        <ResolvedImage
+                          imageRef={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                          fallbackNode={
+                            <div className="w-full h-full flex items-center justify-center bg-[#0B1426] text-[#EAB308]">
+                              <Newspaper className="w-6 h-6" />
+                            </div>
+                          }
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="font-mono font-medium text-[#C8102E] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {item.category && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{item.category}</span>
+                            </>
+                          )}
+                          {item.dateLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">{item.dateLabel}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span className={item.active ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                            {item.active ? 'Ditampilkan' : 'Disembunyikan'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-bold text-[#0B1426] truncate">
+                          {item.title}
+                        </p>
+                        {item.summary && (
+                          <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">{item.summary}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleMoveNews(idx, -1)}
+                          aria-label="Pindah ke atas"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === adminNews.length - 1}
+                          onClick={() => void handleMoveNews(idx, 1)}
+                          aria-label="Pindah ke bawah"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleNewsActive(item)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {item.active ? 'Sembunyikan' : 'Tampilkan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditNewsForm(item)}
+                          aria-label={`Edit ${item.title}`}
+                          className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteNewsTarget(item)}
+                          aria-label={`Hapus ${item.title}`}
+                          className="p-2 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: Pencapaian */}
+        {activeTab === 'achievements' && (
+          <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Pencapaian &amp; Penghargaan
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Kelola daftar penghargaan seperti Subroto Award serta pencapaian lainnya (maksimal{' '}
+                    <span className="font-semibold text-[#0B1426]">{MAX_SITE_ACHIEVEMENTS} item</span>).{' '}
+                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                      [{adminAchievements.length} / {MAX_SITE_ACHIEVEMENTS}]
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {!achievementsSeeded && !loadingAchievements && (
+                    <button
+                      type="button"
+                      disabled={seedingAchievements}
+                      onClick={() => void handleSeedDefaultAchievements()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      {seedingAchievements && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Simpan Awal</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={adminAchievements.length >= MAX_SITE_ACHIEVEMENTS}
+                    onClick={openAddAchievementForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      {adminAchievements.length >= MAX_SITE_ACHIEVEMENTS
+                        ? `Maks. ${MAX_SITE_ACHIEVEMENTS} Item`
+                        : 'Tambah Pencapaian'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {achievementError && (
+                <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{achievementError}</span>
+                </div>
+              )}
+
+              {loadingAchievements ? (
+                <div className="px-6 py-10 text-sm text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat daftar pencapaian...</span>
+                </div>
+              ) : adminAchievements.length === 0 ? (
+                <div className="px-6 py-10 text-sm text-slate-500">
+                  Belum ada data pencapaian. Klik <span className="font-semibold">Tambah Pencapaian</span> untuk menambah penghargaan.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {adminAchievements.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
+                    >
+                      <div className="w-full sm:w-28 aspect-[16/10] rounded-lg overflow-hidden bg-[#0B1426] border border-slate-200 shrink-0">
+                        <ResolvedImage
+                          imageRef={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                          fallbackNode={
+                            <div className="w-full h-full flex items-center justify-center text-[#EAB308]">
+                              <Trophy className="w-6 h-6" />
+                            </div>
+                          }
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="font-mono font-medium text-[#C8102E] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {item.year && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono font-semibold text-[#0B1426]">{item.year}</span>
+                            </>
+                          )}
+                          {item.category && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{item.category}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span className={item.active ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                            {item.active ? 'Ditampilkan' : 'Disembunyikan'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-bold text-[#0B1426] truncate">
+                          {item.title}
+                        </p>
+                        {item.issuer && (
+                          <p className="mt-0.5 text-xs text-slate-500 truncate">{item.issuer}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleMoveAchievement(idx, -1)}
+                          aria-label="Pindah ke atas"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === adminAchievements.length - 1}
+                          onClick={() => void handleMoveAchievement(idx, 1)}
+                          aria-label="Pindah ke bawah"
+                          className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAchievementActive(item)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                        >
+                          {item.active ? 'Sembunyikan' : 'Tampilkan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditAchievementForm(item)}
+                          aria-label={`Edit ${item.title}`}
+                          className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteAchTarget(item)}
+                          aria-label={`Hapus ${item.title}`}
+                          className="p-2 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -2324,6 +3366,418 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
+      {/* News Add/Edit Modal */}
+      {newsFormOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-modal-admin-title"
+        >
+          <form
+            onSubmit={handleSaveNews}
+            className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-lg max-h-[92vh] overflow-y-auto animate-fade-slide"
+          >
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <h3 id="news-modal-admin-title" className="font-display text-lg font-bold text-[#0B1426]">
+                {editingNewsId ? 'Edit Berita' : 'Tambah Berita'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setNewsFormOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup form"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#0B1426] border border-slate-200">
+                  <ResolvedImage
+                    imageRef={newsImageUrl}
+                    alt={newsTitle || 'Pratinjau foto berita'}
+                    className="w-full h-full object-cover"
+                    fallbackNode={
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-300">
+                        <Newspaper className="w-8 h-8 text-[#EAB308]" />
+                        <span className="text-xs">Belum ada foto (opsional)</span>
+                      </div>
+                    }
+                  />
+                </div>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    ref={newsFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleNewsFileUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={newsUploading}
+                    onClick={() => newsFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {newsUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{newsUploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
+                  </button>
+                  <input
+                    type="text"
+                    value={newsImageUrl}
+                    maxLength={SITE_FIELD_LIMITS.imageUrl}
+                    onChange={(e) => setNewsImageUrl(e.target.value)}
+                    placeholder="atau tempel URL foto https://..."
+                    className="flex-1 h-10 px-3 text-xs font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Judul Berita
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newsTitle}
+                    maxLength={SITE_FIELD_LIMITS.newsTitle}
+                    onChange={(e) => setNewsTitle(e.target.value)}
+                    placeholder="Judul berita atau informasi..."
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Urutan
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={newsOrder}
+                    onChange={(e) => setNewsOrder(Number(e.target.value) || 0)}
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Kategori
+                  </label>
+                  <input
+                    type="text"
+                    value={newsCategory}
+                    maxLength={SITE_FIELD_LIMITS.newsCategory}
+                    onChange={(e) => setNewsCategory(e.target.value)}
+                    placeholder="Contoh: Pengumuman · Kegiatan"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Tanggal
+                  </label>
+                  <input
+                    type="text"
+                    value={newsDateLabel}
+                    maxLength={SITE_FIELD_LIMITS.newsDateLabel}
+                    onChange={(e) => setNewsDateLabel(e.target.value)}
+                    placeholder="Contoh: 28 Des 2026"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Ringkasan Singkat
+                </label>
+                <textarea
+                  rows={2}
+                  value={newsSummary}
+                  maxLength={SITE_FIELD_LIMITS.newsSummary}
+                  onChange={(e) => setNewsSummary(e.target.value)}
+                  placeholder="Ringkasan yang tampil di kartu berita..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Isi Lengkap Berita
+                </label>
+                <textarea
+                  rows={5}
+                  value={newsContent}
+                  maxLength={SITE_FIELD_LIMITS.newsContent}
+                  onChange={(e) => setNewsContent(e.target.value)}
+                  placeholder="Isi berita lengkap yang dibuka saat klik Baca selengkapnya..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Tautan Sumber Eksternal (Opsional)
+                </label>
+                <input
+                  type="url"
+                  value={newsExternalUrl}
+                  maxLength={SITE_FIELD_LIMITS.portalUrl}
+                  onChange={(e) => setNewsExternalUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newsActive}
+                  onChange={(e) => setNewsActive(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                />
+                <span>Tampilkan di halaman depan</span>
+              </label>
+
+              {newsError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{newsError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setNewsFormOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={newsSaving || newsUploading}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {newsSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{newsSaving ? 'Menyimpan...' : 'Simpan Berita'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Achievement Add/Edit Modal */}
+      {achFormOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ach-modal-admin-title"
+        >
+          <form
+            onSubmit={handleSaveAchievement}
+            className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-lg max-h-[92vh] overflow-y-auto animate-fade-slide"
+          >
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <h3 id="ach-modal-admin-title" className="font-display text-lg font-bold text-[#0B1426]">
+                {editingAchId ? 'Edit Pencapaian' : 'Tambah Pencapaian'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAchFormOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup form"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#0B1426] border border-slate-200">
+                  <ResolvedImage
+                    imageRef={achImageUrl}
+                    alt={achTitle || 'Pratinjau foto penghargaan'}
+                    className="w-full h-full object-cover"
+                    fallbackNode={
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-300">
+                        <Trophy className="w-8 h-8 text-[#EAB308]" />
+                        <span className="text-xs">Belum ada foto trofi / sertifikat (opsional)</span>
+                      </div>
+                    }
+                  />
+                </div>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    ref={achFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleAchFileUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={achUploading}
+                    onClick={() => achFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {achUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{achUploading ? 'Mengunggah...' : 'Unggah Foto'}</span>
+                  </button>
+                  <input
+                    type="text"
+                    value={achImageUrl}
+                    maxLength={SITE_FIELD_LIMITS.imageUrl}
+                    onChange={(e) => setAchImageUrl(e.target.value)}
+                    placeholder="atau tempel URL foto https://..."
+                    className="flex-1 h-10 px-3 text-xs font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Nama Penghargaan / Pencapaian
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={achTitle}
+                    maxLength={SITE_FIELD_LIMITS.achievementTitle}
+                    onChange={(e) => setAchTitle(e.target.value)}
+                    placeholder="Contoh: Subroto Award"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Tahun
+                  </label>
+                  <input
+                    type="text"
+                    value={achYear}
+                    maxLength={SITE_FIELD_LIMITS.achievementYear}
+                    onChange={(e) => setAchYear(e.target.value)}
+                    placeholder="Contoh: 2025"
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Pemberi Penghargaan
+                  </label>
+                  <input
+                    type="text"
+                    value={achIssuer}
+                    maxLength={SITE_FIELD_LIMITS.achievementIssuer}
+                    onChange={(e) => setAchIssuer(e.target.value)}
+                    placeholder="Contoh: Kementerian ESDM"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Kategori
+                  </label>
+                  <input
+                    type="text"
+                    value={achCategory}
+                    maxLength={SITE_FIELD_LIMITS.achievementCategory}
+                    onChange={(e) => setAchCategory(e.target.value)}
+                    placeholder="Contoh: Penghargaan Nasional"
+                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Urutan Tampilan
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={achOrder}
+                  onChange={(e) => setAchOrder(Number(e.target.value) || 0)}
+                  className="w-32 h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Keterangan Singkat
+                </label>
+                <textarea
+                  rows={3}
+                  value={achDesc}
+                  maxLength={SITE_FIELD_LIMITS.achievementDescription}
+                  onChange={(e) => setAchDesc(e.target.value)}
+                  placeholder="Jelaskan pencapaian atau kategori penghargaan yang diraih..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={achActive}
+                  onChange={(e) => setAchActive(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0B1426]"
+                />
+                <span>Tampilkan di halaman depan</span>
+              </label>
+
+              {achievementError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{achievementError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setAchFormOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={achSaving || achUploading}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {achSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{achSaving ? 'Menyimpan...' : 'Simpan Pencapaian'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <ConfirmModal
         open={resetModalOpen}
         title="Kembalikan pengaturan awal?"
@@ -2347,6 +3801,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         loading={deletingApp}
         onConfirm={() => void handleConfirmDeleteApp()}
         onCancel={() => setDeleteAppTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteNewsTarget)}
+        title="Hapus berita?"
+        description={
+          deleteNewsTarget
+            ? `Berita "${deleteNewsTarget.title}" akan dihapus dari halaman depan.`
+            : ''
+        }
+        confirmLabel="Hapus Berita"
+        tone="danger"
+        loading={deletingNews}
+        onConfirm={() => void handleConfirmDeleteNews()}
+        onCancel={() => setDeleteNewsTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteAchTarget)}
+        title="Hapus pencapaian?"
+        description={
+          deleteAchTarget
+            ? `Penghargaan "${deleteAchTarget.title}" akan dihapus dari bagian Pencapaian.`
+            : ''
+        }
+        confirmLabel="Hapus Pencapaian"
+        tone="danger"
+        loading={deletingAch}
+        onConfirm={() => void handleConfirmDeleteAchievement()}
+        onCancel={() => setDeleteAchTarget(null)}
       />
 
       <ConfirmModal

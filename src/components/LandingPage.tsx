@@ -1,28 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUpRight,
+  Award,
   Building2,
   ClipboardCheck,
   FileCheck2,
   Mail,
   MapPin,
+  Maximize2,
   Menu,
+  Newspaper,
+  Trophy,
   X,
 } from 'lucide-react';
-import { ActivitySlide, SiteAppItem, SiteConfig } from '../types/site';
+import {
+  ActivitySlide,
+  SiteAchievementItem,
+  SiteAppItem,
+  SiteConfig,
+  SiteNewsItem,
+} from '../types/site';
 import { safeExternalUrl } from '../utils/safeUrl';
 import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
 import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
 import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import { ResolvedImage } from './ResolvedImage';
 import { ActivitySlider } from './ActivitySlider';
+import { OrgchartDiagram } from './OrgchartDiagram';
 import { DEFAULT_APP_FALLBACK_MAP } from '../services/siteConfigService';
 
 interface LandingPageProps {
   config: SiteConfig;
   apps: SiteAppItem[];
   activities: ActivitySlide[];
+  news: SiteNewsItem[];
+  achievements: SiteAchievementItem[];
   isLoadingConfig: boolean;
 }
 
@@ -131,12 +144,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   config,
   apps,
   activities,
+  news,
+  achievements,
   isLoadingConfig,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [orgchartZoomOpen, setOrgchartZoomOpen] = useState(false);
+  const [selectedNews, setSelectedNews] = useState<SiteNewsItem | null>(null);
+  const [selectedAchievement, setSelectedAchievement] = useState<SiteAchievementItem | null>(null);
+
+  useEffect(() => {
+    if (!orgchartZoomOpen && !selectedNews && !selectedAchievement) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOrgchartZoomOpen(false);
+        setSelectedNews(null);
+        setSelectedAchievement(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [orgchartZoomOpen, selectedNews, selectedAchievement]);
 
   const navItems = [
     { label: 'Beranda', href: '#beranda' },
+    { label: 'Orgchart', href: '#orgchart' },
+    { label: 'Berita', href: '#berita' },
+    { label: 'Pencapaian', href: '#pencapaian' },
     { label: 'Aplikasi', href: '#aplikasi' },
     { label: 'Kegiatan', href: '#kegiatan' },
     { label: 'Profil', href: '#profil' },
@@ -148,7 +182,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Top Corporate Stripe & Navigation */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
         <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Single-line brand wordmark */}
           <a
             href="#beranda"
@@ -157,9 +191,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {config.brandTitle}
           </a>
 
-          {/* Zone 2: 5 clean single-line navigation links */}
+          {/* Zone 2: Clean single-line navigation links */}
           <nav
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-slate-600"
             aria-label="Navigasi utama"
           >
             {navItems.map((item) => (
@@ -173,11 +207,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </nav>
 
-          {/* Mobile menu toggle */}
+          {/* Mobile & tablet menu toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
             aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -188,7 +222,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* Mobile navigation drawer */}
         {mobileMenuOpen && (
           <nav
-            className="md:hidden border-t border-slate-200 bg-white px-5 py-3 flex flex-col gap-1"
+            className="lg:hidden border-t border-slate-200 bg-white px-5 py-3 flex flex-col gap-1"
             aria-label="Navigasi seluler"
           >
             {navItems.map((item) => (
@@ -335,6 +369,291 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* 1. Orgchart Section */}
+        <section id="orgchart" className="bg-[#F5F7FA] border-b border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.02em]">
+                  <span className="text-[#C8102E]">Struktur Organisasi</span>
+                  {config.orgchartPeriod.trim() && (
+                    <>
+                      <span className="text-slate-300" aria-hidden="true">·</span>
+                      <span className="font-mono text-[#0B1426] font-medium">
+                        {config.orgchartPeriod.trim()}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  {config.orgchartTitle || 'Struktur Organisasi SMK2'}
+                </h2>
+              </div>
+              {config.orgchartDescription.trim() && (
+                <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+                  {config.orgchartDescription}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-8 bg-white border border-slate-200 rounded-xl p-5 sm:p-8">
+              {isLoadingConfig ? (
+                <div className="min-h-[320px] w-full bg-white" aria-hidden="true" />
+              ) : config.orgchartImageUrl.trim() ? (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOrgchartZoomOpen(true)}
+                    className="group relative block w-full overflow-hidden rounded-lg border border-slate-200 bg-white cursor-zoom-in"
+                    aria-label="Perbesar bagan struktur organisasi"
+                  >
+                    <ResolvedImage
+                      imageRef={config.orgchartImageUrl}
+                      alt={`${config.orgchartTitle} ${config.orgchartPeriod}`}
+                      isLoading={isLoadingConfig}
+                      className="w-full h-auto max-h-[640px] object-contain mx-auto bg-white"
+                    />
+                    <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1426]/85 text-white text-xs font-medium opacity-90 group-hover:opacity-100 transition-opacity">
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>Perbesar</span>
+                    </span>
+                  </button>
+                  {config.orgchartNote.trim() && (
+                    <p className="mt-4 text-center font-mono text-xs text-slate-500">
+                      {config.orgchartNote}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <OrgchartDiagram
+                  companyName={config.companyName}
+                  note={config.orgchartNote}
+                />
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Berita Section */}
+        <section id="berita" className="bg-white border-b border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-xl">
+                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                  Informasi Terkini
+                </p>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  Berita &amp; Informasi Lainnya
+                </h2>
+              </div>
+              <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+                Kabar terbaru, publikasi kegiatan, dan pengumuman informasi seputar SMK2 dan operasional unit.
+              </p>
+            </div>
+
+            {isLoadingConfig ? (
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                  >
+                    <div className="aspect-[16/10] w-full bg-slate-100" aria-hidden="true" />
+                    <div className="p-6 h-[168px]" aria-hidden="true" />
+                  </div>
+                ))}
+              </div>
+            ) : news.length === 0 ? (
+              <div className="mt-8 py-12 px-6 text-center bg-[#F5F7FA] border border-slate-200 rounded-xl">
+                <Newspaper className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="mt-3 text-sm font-medium text-slate-700">
+                  Belum ada berita dipublikasikan.
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Informasi dan berita terbaru akan ditampilkan di bagian ini setelah diperbarui oleh admin.
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`mt-8 grid grid-cols-1 gap-6 ${
+                  news.length === 1
+                    ? 'max-w-2xl'
+                    : news.length === 2
+                      ? 'md:grid-cols-2'
+                      : 'md:grid-cols-2 lg:grid-cols-3'
+                }`}
+              >
+                {news.map((item) => (
+                  <article
+                    key={item.id}
+                    className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors hover:border-slate-300"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                      <ResolvedImage
+                        imageRef={item.imageUrl}
+                        alt={item.title}
+                        isLoading={isLoadingConfig}
+                        className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+                        fallbackNode={
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0B1426] to-[#172540] text-slate-300">
+                            <Newspaper className="w-8 h-8 text-[#EAB308]" />
+                            <span className="text-xs font-medium tracking-wide">
+                              {item.category || 'Berita SMK2'}
+                            </span>
+                          </div>
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-6">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        {item.category && (
+                          <span className="font-semibold text-[#C8102E]">{item.category}</span>
+                        )}
+                        {item.category && item.dateLabel && <span aria-hidden="true">·</span>}
+                        {item.dateLabel && (
+                          <span className="font-mono">{item.dateLabel}</span>
+                        )}
+                      </div>
+                      <h3 className="mt-2 font-display text-lg font-bold text-[#0B1426] leading-snug line-clamp-2">
+                        {item.title}
+                      </h3>
+                      {item.summary && (
+                        <p className="mt-2.5 text-sm text-slate-600 leading-relaxed line-clamp-3 flex-1">
+                          {item.summary}
+                        </p>
+                      )}
+                      <div className="mt-5 pt-4 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNews(item)}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1426] hover:text-[#C8102E] transition-colors cursor-pointer"
+                        >
+                          <span>Baca selengkapnya</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Pencapaian Section */}
+        <section id="pencapaian" className="bg-[#0B1426] text-white border-b border-[#172540] scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/10">
+              <div className="max-w-xl">
+                <p className="text-xs font-semibold text-[#EAB308] tracking-[0.02em]">
+                  Apresiasi &amp; Penghargaan
+                </p>
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
+                  Pencapaian &amp; Penghargaan
+                </h2>
+              </div>
+              <p className="text-sm text-slate-300 max-w-sm leading-relaxed">
+                Rekam jejak penghargaan keselamatan ketenagalistrikan termasuk Subroto Award serta pencapaian lainnya.
+              </p>
+            </div>
+
+            {isLoadingConfig ? (
+              <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#111D35] border border-white/10 rounded-xl overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    <div className="aspect-[4/3] w-full bg-[#060C18]" />
+                    <div className="p-5 h-[132px]" />
+                  </div>
+                ))}
+              </div>
+            ) : achievements.length === 0 ? (
+              <div className="mt-8 py-12 px-6 text-center bg-[#111D35] border border-white/10 rounded-xl">
+                <Trophy className="w-8 h-8 text-[#EAB308]/80 mx-auto" />
+                <p className="mt-3 text-sm font-medium text-white">
+                  Belum ada data pencapaian ditambahkan.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {achievements.map((item) => {
+                  const isSubroto = item.title.toLowerCase().includes('subroto');
+                  const Icon = isSubroto ? Trophy : Award;
+                  const hasPhoto = Boolean(item.imageUrl.trim());
+                  return (
+                    <article
+                      key={item.id}
+                      className="flex flex-col bg-[#111D35] border border-white/10 rounded-xl overflow-hidden hover:border-[#EAB308]/40 transition-colors"
+                    >
+                      {hasPhoto ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAchievement(item)}
+                          className="group relative aspect-[4/3] w-full overflow-hidden bg-[#060C18] cursor-zoom-in"
+                          aria-label={`Perbesar foto ${item.title}`}
+                        >
+                          <ResolvedImage
+                            imageRef={item.imageUrl}
+                            alt={item.title}
+                            isLoading={isLoadingConfig}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B1426]/85 text-white text-[11px] font-medium opacity-90 group-hover:opacity-100">
+                            <Maximize2 className="w-3 h-3" />
+                            <span>Lihat</span>
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="aspect-[4/3] w-full bg-gradient-to-br from-[#0E1A33] via-[#132242] to-[#081020] flex flex-col items-center justify-center gap-3 px-6 text-center border-b border-white/5">
+                          <div className="w-12 h-12 rounded-xl bg-[#EAB308]/15 border border-[#EAB308]/30 flex items-center justify-center">
+                            <Icon className="w-6 h-6 text-[#EAB308]" />
+                          </div>
+                          <span className="text-xs font-medium text-slate-300/80">
+                            {item.category || 'Penghargaan'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                          {item.category && (
+                            <span className="text-[#EAB308] font-medium">{item.category}</span>
+                          )}
+                          {item.category && item.year && <span aria-hidden="true">·</span>}
+                          {item.year && (
+                            <span className="font-mono text-white font-medium tabular-nums">
+                              {item.year}
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="mt-1.5 font-display text-lg font-bold text-white tracking-tight leading-snug">
+                          {item.title}
+                        </h3>
+
+                        {item.issuer && (
+                          <p className="mt-0.5 text-xs font-medium text-slate-300">
+                            {item.issuer}
+                          </p>
+                        )}
+
+                        {item.description && (
+                          <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed line-clamp-3">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -542,6 +861,173 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* Orgchart Lightbox Modal (for uploaded custom image) */}
+      {orgchartZoomOpen && config.orgchartImageUrl.trim() && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau Struktur Organisasi"
+          onClick={() => setOrgchartZoomOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setOrgchartZoomOpen(false)}
+            className="absolute top-4 right-4 p-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            aria-label="Tutup"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div
+            className="max-w-5xl w-full bg-white rounded-xl p-3 sm:p-5 max-h-[90vh] overflow-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ResolvedImage
+              imageRef={config.orgchartImageUrl}
+              alt={`${config.orgchartTitle} ${config.orgchartPeriod}`}
+              className="w-full h-auto object-contain mx-auto"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Berita Reader Modal */}
+      {selectedNews && (() => {
+        const extHref = safeExternalUrl(selectedNews.externalUrl);
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="news-modal-title"
+            onClick={() => setSelectedNews(null)}
+          >
+            <article
+              className="w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl max-h-[90vh] overflow-y-auto animate-fade-slide"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {selectedNews.imageUrl && (
+                <div className="aspect-[16/9] w-full bg-slate-100 overflow-hidden">
+                  <ResolvedImage
+                    imageRef={selectedNews.imageUrl}
+                    alt={selectedNews.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="p-6 sm:p-8">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    {selectedNews.category && (
+                      <span className="font-semibold text-[#C8102E]">{selectedNews.category}</span>
+                    )}
+                    {selectedNews.category && selectedNews.dateLabel && (
+                      <span aria-hidden="true">·</span>
+                    )}
+                    {selectedNews.dateLabel && (
+                      <span className="font-mono">{selectedNews.dateLabel}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNews(null)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+                    aria-label="Tutup berita"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <h3
+                  id="news-modal-title"
+                  className="mt-2 font-display text-2xl font-bold text-[#0B1426] leading-tight"
+                >
+                  {selectedNews.title}
+                </h3>
+
+                {selectedNews.summary && (
+                  <p className="mt-4 text-[15px] font-medium text-slate-700 leading-relaxed">
+                    {selectedNews.summary}
+                  </p>
+                )}
+
+                {selectedNews.content && (
+                  <div className="mt-4 text-sm sm:text-[15px] text-slate-600 leading-[1.8] whitespace-pre-line">
+                    {selectedNews.content}
+                  </div>
+                )}
+
+                <div className="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  {extHref ? (
+                    <a
+                      href={extHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold transition-colors"
+                    >
+                      <span>Buka Tautan Sumber</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNews(null)}
+                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        );
+      })()}
+
+      {/* Pencapaian Photo Lightbox */}
+      {selectedAchievement && selectedAchievement.imageUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedAchievement.title}
+          onClick={() => setSelectedAchievement(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedAchievement(null)}
+            className="absolute top-4 right-4 p-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            aria-label="Tutup"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div
+            className="max-w-3xl w-full bg-[#0B1426] border border-white/15 rounded-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-black flex items-center justify-center max-h-[70vh] overflow-hidden">
+              <ResolvedImage
+                imageRef={selectedAchievement.imageUrl}
+                alt={selectedAchievement.title}
+                className="max-h-[70vh] w-auto object-contain"
+              />
+            </div>
+            <div className="p-5">
+              <p className="text-xs text-[#EAB308] font-medium">
+                {[selectedAchievement.category, selectedAchievement.year].filter(Boolean).join(' · ')}
+              </p>
+              <h3 className="mt-1 font-display text-lg font-bold text-white">
+                {selectedAchievement.title}
+              </h3>
+              {selectedAchievement.issuer && (
+                <p className="mt-0.5 text-xs text-slate-300">{selectedAchievement.issuer}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

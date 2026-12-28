@@ -47,6 +47,11 @@
         "announcementLabel": { "type": "string", "maxLength": 40 },
         "announcementUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
         "announcementLinkLabel": { "type": "string", "maxLength": 40 },
+        "orgchartPeriod": { "type": "string", "maxLength": 40 },
+        "orgchartTitle": { "type": "string", "maxLength": 120 },
+        "orgchartDescription": { "type": "string", "maxLength": 320 },
+        "orgchartImageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "orgchartNote": { "type": "string", "maxLength": 120 },
         "approvalPortal": { "$ref": "#/entities/PortalLinkItem" },
         "auditPortal": { "$ref": "#/entities/PortalLinkItem" },
         "metrics": { "type": "array" },
@@ -124,6 +129,47 @@
       },
       "required": ["id", "title", "category", "description", "url", "buttonLabel", "imageUrl", "openInNewTab", "order", "active", "createdAt", "updatedAt", "updatedBy"]
     },
+    "SiteNews": {
+      "title": "SiteNews",
+      "description": "News article or announcement item displayed in the Berita section of the landing page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 40 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 260 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "externalUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "title", "category", "dateLabel", "summary", "content", "imageUrl", "externalUrl", "order", "active", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "SiteAchievement": {
+      "title": "SiteAchievement",
+      "description": "Corporate award or achievement entry (e.g. Subroto Award) displayed in the Pencapaian section.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "year": { "type": "string", "maxLength": 16 },
+        "issuer": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 400 },
+        "imageUrl": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+|media:[a-zA-Z0-9_\\-]{1,80})$" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "title", "year", "issuer", "category", "description", "imageUrl", "order", "active", "createdAt", "updatedAt", "updatedBy"]
+    },
     "SiteMedia": {
       "title": "SiteMedia",
       "description": "Compressed image asset uploaded via the Admin Panel for the landing page photos or activity slider.",
@@ -166,6 +212,14 @@
     "/siteApps/{appId}": {
       "schema": { "$ref": "#/entities/SiteApp" },
       "description": "Ordered internal application shortcut cards displayed on the public landing page."
+    },
+    "/siteNews/{newsId}": {
+      "schema": { "$ref": "#/entities/SiteNews" },
+      "description": "Ordered news articles and corporate updates displayed on the public landing page."
+    },
+    "/siteAchievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/SiteAchievement" },
+      "description": "Ordered awards and achievements (such as Subroto Award) displayed on the public landing page."
     },
     "/siteMedia/{mediaId}": {
       "schema": { "$ref": "#/entities/SiteMedia" },

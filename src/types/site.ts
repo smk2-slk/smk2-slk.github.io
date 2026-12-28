@@ -50,6 +50,37 @@ export interface SiteAppItem {
   fallbackAsset?: string;
 }
 
+export interface SiteNewsItem {
+  id: string;
+  title: string;
+  category: string;
+  dateLabel: string;
+  summary: string;
+  content: string;
+  imageUrl: string;
+  externalUrl: string;
+  order: number;
+  active: boolean;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+  updatedBy?: string;
+}
+
+export interface SiteAchievementItem {
+  id: string;
+  title: string;
+  year: string;
+  issuer: string;
+  category: string;
+  description: string;
+  imageUrl: string;
+  order: number;
+  active: boolean;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+  updatedBy?: string;
+}
+
 export interface SiteConfig {
   brandTitle: string;
   companyName: string;
@@ -69,6 +100,11 @@ export interface SiteConfig {
   announcementLabel: string;
   announcementUrl: string;
   announcementLinkLabel: string;
+  orgchartPeriod: string;
+  orgchartTitle: string;
+  orgchartDescription: string;
+  orgchartImageUrl: string;
+  orgchartNote: string;
   approvalPortal: PortalLinkConfig;
   auditPortal: PortalLinkConfig;
   metrics: SiteMetricConfig[];
@@ -104,6 +140,10 @@ export const OWNER_ADMIN_EMAILS = ['smk2.slk@gmail.com', 'miqbalsyachjaya@gmail.
 export const MAX_ACTIVITY_SLIDES = 10;
 
 export const MAX_SITE_APPS = 12;
+
+export const MAX_SITE_NEWS = 12;
+
+export const MAX_SITE_ACHIEVEMENTS = 12;
 
 export function isOwnerAdminEmail(email?: string | null): boolean {
   if (!email) return false;
@@ -162,6 +202,33 @@ export const DEFAULT_ACTIVITY_FALLBACK_MAP: Record<string, string> = Object.from
   DEFAULT_ACTIVITIES.map((a) => [a.id, a.fallbackAsset || briefingImg])
 );
 
+export const DEFAULT_ACHIEVEMENTS: SiteAchievementItem[] = [
+  {
+    id: 'ach-subroto-award',
+    title: 'Subroto Award',
+    year: '',
+    issuer: 'Kementerian ESDM',
+    category: 'Penghargaan Nasional',
+    description:
+      'Apresiasi tertinggi sektor Energi dan Sumber Daya Mineral atas komitmen penerapan keselamatan ketenagalistrikan dan keandalan operasi pembangkit.',
+    imageUrl: '',
+    order: 1,
+    active: true,
+  },
+  {
+    id: 'ach-kepatuhan-smk2',
+    title: 'Pencapaian Kepatuhan SMK2',
+    year: '',
+    issuer: 'PT. SKS Listrik Kalimantan',
+    category: 'Tata Kelola & Keselamatan',
+    description:
+      'Komitmen berkelanjutan unit IPP3 Kalteng–1 dalam menjaga standar keselamatan ketenagalistrikan, inspeksi rutin, dan evaluasi audit internal.',
+    imageUrl: '',
+    order: 2,
+    active: true,
+  },
+];
+
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   brandTitle: 'SMK2 Kalteng–1',
   companyName: 'PT. SKS Listrik Kalimantan',
@@ -183,6 +250,12 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   announcementLabel: 'Info Penting',
   announcementUrl: '',
   announcementLinkLabel: 'Lihat Detail',
+  orgchartPeriod: 'Periode 2026–2027',
+  orgchartTitle: 'Struktur Organisasi SMK2',
+  orgchartDescription:
+    'Susunan organisasi pengelola Sistem Manajemen Keselamatan Ketenagalistrikan (SMK2) di lingkungan IPP3 Kalteng–1 PT. SKS Listrik Kalimantan.',
+  orgchartImageUrl: '',
+  orgchartNote: 'PERMEN ESDM No. 10 Tahun 2021',
   approvalPortal: {
     title: 'Approval Portal',
     description:
@@ -236,7 +309,21 @@ export const SITE_FIELD_LIMITS = {
   announcementLabel: 40,
   announcementUrl: 600,
   announcementLinkLabel: 40,
+  orgchartPeriod: 40,
+  orgchartTitle: 120,
+  orgchartDescription: 320,
+  orgchartNote: 120,
   appCategory: 48,
+  newsTitle: 140,
+  newsCategory: 40,
+  newsDateLabel: 40,
+  newsSummary: 260,
+  newsContent: 2000,
+  achievementTitle: 140,
+  achievementYear: 16,
+  achievementIssuer: 120,
+  achievementCategory: 60,
+  achievementDescription: 400,
   portalTitle: 80,
   portalDescription: 320,
   portalUrl: 600,

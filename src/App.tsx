@@ -8,16 +8,21 @@ import { ToastContainer } from './components/ToastContainer';
 import { initAuthListener, signOutAdmin, testConnection } from './lib/firebase';
 import {
   checkIsAuthorizedAdmin,
+  fetchPublicAchievements,
   fetchPublicActivities,
   fetchPublicApps,
+  fetchPublicNews,
   fetchSiteConfig,
 } from './services/siteConfigService';
 import {
   ActivitySlide,
+  DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_SITE_CONFIG,
+  SiteAchievementItem,
   SiteAppItem,
   SiteConfig,
+  SiteNewsItem,
   ToastMessage,
 } from './types/site';
 
@@ -33,6 +38,8 @@ const AppShell: React.FC = () => {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [apps, setApps] = useState<SiteAppItem[]>([]);
   const [activities, setActivities] = useState<ActivitySlide[]>(DEFAULT_ACTIVITIES);
+  const [news, setNews] = useState<SiteNewsItem[]>([]);
+  const [achievements, setAchievements] = useState<SiteAchievementItem[]>(DEFAULT_ACHIEVEMENTS);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
 
   const [authReady, setAuthReady] = useState(false);
@@ -59,18 +66,32 @@ const AppShell: React.FC = () => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  // Load landing config, dynamic apps & published activity slides once on boot
+  // Load landing config, dynamic apps, news, achievements & published activity slides once on boot
   useEffect(() => {
     let active = true;
     void testConnection();
-    Promise.all([fetchSiteConfig(), fetchPublicActivities()])
-      .then(async ([{ config: loaded }, { activities: loadedActs }]) => {
-        const { apps: loadedApps } = await fetchPublicApps(loaded);
-        if (!active) return;
-        setConfig(loaded);
-        setActivities(loadedActs);
-        setApps(loadedApps);
-      })
+    Promise.all([
+      fetchSiteConfig(),
+      fetchPublicActivities(),
+      fetchPublicNews(),
+      fetchPublicAchievements(),
+    ])
+      .then(
+        async ([
+          { config: loaded },
+          { activities: loadedActs },
+          { news: loadedNews },
+          { achievements: loadedAchievements },
+        ]) => {
+          const { apps: loadedApps } = await fetchPublicApps(loaded);
+          if (!active) return;
+          setConfig(loaded);
+          setActivities(loadedActs);
+          setNews(loadedNews);
+          setAchievements(loadedAchievements);
+          setApps(loadedApps);
+        }
+      )
       .finally(() => {
         if (active) setIsLoadingConfig(false);
       });
@@ -179,9 +200,13 @@ const AppShell: React.FC = () => {
           config={config}
           apps={apps}
           activities={activities}
+          news={news}
+          achievements={achievements}
           onConfigSaved={setConfig}
           onAppsChanged={setApps}
           onActivitiesChanged={setActivities}
+          onNewsChanged={setNews}
+          onAchievementsChanged={setAchievements}
           onBackToSite={navigateToSite}
           onSignOut={() => void handleSignOut()}
           pushToast={pushToast}
@@ -197,6 +222,8 @@ const AppShell: React.FC = () => {
         config={config}
         apps={apps}
         activities={activities}
+        news={news}
+        achievements={achievements}
         isLoadingConfig={isLoadingConfig}
       />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
