@@ -148,18 +148,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Top Corporate Stripe & Navigation */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
         <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-6">
-          {/* Zone 1: Single-line brand wordmark */}
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
+          {/* Zone 1: Company & ESDM logos + brand wordmark pinned top-left */}
           <a
             href="#beranda"
-            className="font-display text-lg font-bold tracking-tight text-[#0B1426] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0"
+            aria-label={`${config.brandTitle} — ${config.companyName}`}
           >
-            {config.brandTitle}
+            <img
+              src="./assets/sks-esdm-logos.png"
+              alt={`${config.companyName} dan Kementerian ESDM`}
+              className="h-5 sm:h-6 lg:h-7 xl:h-8 w-auto object-contain select-none shrink-0"
+              draggable={false}
+            />
+            <span className="h-5 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+            <span className="font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight text-[#0B1426] whitespace-nowrap shrink-0">
+              {config.brandTitle}
+            </span>
           </a>
 
           {/* Zone 2: Clean single-line navigation links */}
           <nav
-            className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] xl:text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-[12.5px] xl:text-[13.5px] font-medium text-slate-600 ml-auto"
             aria-label="Navigasi utama"
           >
             {navItems.map((item) => (
@@ -240,15 +250,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
               {/* Left Content Column */}
               <div className="lg:col-span-6 flex flex-col justify-center">
-                <div className="mb-7">
-                  <img
-                    src="./assets/sks-esdm-logos.png"
-                    alt={`${config.companyName} dan Kementerian ESDM`}
-                    className="h-10 sm:h-11 w-auto object-contain select-none"
-                    draggable={false}
-                  />
-                </div>
-
                 {config.heroKicker && (
                   <p className="text-xs sm:text-sm font-medium text-[#C8102E] tracking-[0.01em]">
                     {config.heroKicker}
