@@ -287,12 +287,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Right Hero Media Column */}
               <div className="lg:col-span-6 flex">
-                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-slate-200 border border-slate-200">
+                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-[420px] lg:h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-slate-200 border border-slate-200">
                   <ResolvedImage
                     imageRef={config.heroImageUrl}
                     alt={config.heroCaption || config.companyName}
                     isLoading={isLoadingConfig}
-                    className="w-full h-full lg:h-full object-cover"
+                    className="w-full h-full object-cover"
                     fallbackNode={<div className="w-full h-full bg-slate-200" aria-hidden="true" />}
                   />
 

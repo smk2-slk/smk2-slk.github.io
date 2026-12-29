@@ -4,9 +4,106 @@ import { extractMediaId, MEDIA_REF_PREFIX, safeExternalUrl } from '../utils/safe
 
 const SITE_MEDIA_COLLECTION = 'siteMedia';
 const MAX_DATA_URL_LENGTH = 480000; // Strictly below 500,000 rule limit (~360 KB binary)
+const DATA_URL_REGEX = /^data:image\/(jpeg|webp|png);base64,/i;
+
+const IDB_NAME = 'smk2_media_cache_v1';
+const IDB_STORE = 'images';
+const IDB_VERSION = 1;
+
+interface CachedMediaRecord {
+  id: string;
+  dataUrl: string;
+  savedAt: number;
+}
 
 const memoryCache = new Map<string, string>();
 const inFlight = new Map<string, Promise<string | null>>();
+const revalidatedThisSession = new Set<string>();
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openMediaDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  if (idbPromise) return idbPromise;
+
+  idbPromise = new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const dbInstance = req.result;
+        if (!dbInstance.objectStoreNames.contains(IDB_STORE)) {
+          dbInstance.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+
+  return idbPromise;
+}
+
+async function idbGetMedia(mediaId: string): Promise<string | null> {
+  const dbInstance = await openMediaDb();
+  if (!dbInstance) return null;
+  return new Promise<string | null>((resolve) => {
+    try {
+      const tx = dbInstance.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(mediaId);
+      req.onsuccess = () => {
+        const rec = req.result as CachedMediaRecord | undefined;
+        if (rec && typeof rec.dataUrl === 'string' && DATA_URL_REGEX.test(rec.dataUrl)) {
+          resolve(rec.dataUrl);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSetMedia(mediaId: string, dataUrl: string): Promise<void> {
+  const dbInstance = await openMediaDb();
+  if (!dbInstance) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = dbInstance.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      const rec: CachedMediaRecord = { id: mediaId, dataUrl, savedAt: Date.now() };
+      store.put(rec);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function idbDeleteMedia(mediaId: string): Promise<void> {
+  const dbInstance = await openMediaDb();
+  if (!dbInstance) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = dbInstance.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.delete(mediaId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
 
 /**
  * Resizes and compresses an uploaded image file in the browser into a compact JPEG data URL
@@ -94,6 +191,8 @@ export async function uploadSiteMedia(
       updatedBy,
     });
     memoryCache.set(safeId, dataUrl);
+    revalidatedThisSession.add(safeId);
+    void idbSetMedia(safeId, dataUrl);
     return {
       ref: `${MEDIA_REF_PREFIX}${safeId}`,
       previewUrl: dataUrl,
@@ -103,32 +202,84 @@ export async function uploadSiteMedia(
   }
 }
 
-export async function fetchSiteMediaUrl(mediaId: string): Promise<string | null> {
-  if (memoryCache.has(mediaId)) {
+export function hasRevalidatedMedia(mediaId: string): boolean {
+  return revalidatedThisSession.has(mediaId);
+}
+
+/**
+ * Reads a cached data URL from memoryCache or IndexedDB without hitting Firestore.
+ */
+export async function readCachedSiteMedia(mediaId: string): Promise<string | null> {
+  const mem = memoryCache.get(mediaId);
+  if (mem) return mem;
+  const disk = await idbGetMedia(mediaId);
+  if (disk) {
+    memoryCache.set(mediaId, disk);
+    return disk;
+  }
+  return null;
+}
+
+async function fetchMediaDocWithRetry(mediaId: string): Promise<{ exists: boolean; dataUrl: string | null }> {
+  const maxAttempts = 2;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const snap = await getDoc(doc(db, SITE_MEDIA_COLLECTION, mediaId));
+      if (!snap.exists()) {
+        return { exists: false, dataUrl: null };
+      }
+      const dataUrl = snap.data()?.dataUrl;
+      if (typeof dataUrl === 'string' && DATA_URL_REGEX.test(dataUrl)) {
+        return { exists: true, dataUrl };
+      }
+      return { exists: false, dataUrl: null };
+    } catch (err) {
+      if (attempt < maxAttempts - 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        continue;
+      }
+      console.warn(`Gagal memuat media ${mediaId}:`, err);
+      return { exists: true, dataUrl: null };
+    }
+  }
+  return { exists: true, dataUrl: null };
+}
+
+export async function fetchSiteMediaUrl(
+  mediaId: string,
+  options?: { forceRefresh?: boolean }
+): Promise<string | null> {
+  const forceRefresh = Boolean(options?.forceRefresh);
+  if (!forceRefresh && memoryCache.has(mediaId) && revalidatedThisSession.has(mediaId)) {
     return memoryCache.get(mediaId) || null;
   }
-  const existing = inFlight.get(mediaId);
+
+  const flightKey = forceRefresh ? `refresh:${mediaId}` : mediaId;
+  const existing = inFlight.get(flightKey);
   if (existing) return existing;
 
   const task = (async () => {
     try {
-      const snap = await getDoc(doc(db, SITE_MEDIA_COLLECTION, mediaId));
-      if (!snap.exists()) return null;
-      const dataUrl = snap.data()?.dataUrl;
-      if (typeof dataUrl === 'string' && /^data:image\/(jpeg|webp|png);base64,/i.test(dataUrl)) {
-        memoryCache.set(mediaId, dataUrl);
-        return dataUrl;
+      const result = await fetchMediaDocWithRetry(mediaId);
+      if (result.dataUrl) {
+        memoryCache.set(mediaId, result.dataUrl);
+        revalidatedThisSession.add(mediaId);
+        void idbSetMedia(mediaId, result.dataUrl);
+        return result.dataUrl;
       }
-      return null;
-    } catch (err) {
-      console.warn(`Gagal memuat media ${mediaId}:`, err);
-      return null;
+      if (!result.exists) {
+        memoryCache.delete(mediaId);
+        revalidatedThisSession.add(mediaId);
+        void idbDeleteMedia(mediaId);
+        return null;
+      }
+      return memoryCache.get(mediaId) || null;
     } finally {
-      inFlight.delete(mediaId);
+      inFlight.delete(flightKey);
     }
   })();
 
-  inFlight.set(mediaId, task);
+  inFlight.set(flightKey, task);
   return task;
 }
 
@@ -139,6 +290,8 @@ export async function deleteSiteMedia(mediaRef?: string | null): Promise<void> {
   try {
     await deleteDoc(doc(db, SITE_MEDIA_COLLECTION, mediaId));
     memoryCache.delete(mediaId);
+    revalidatedThisSession.delete(mediaId);
+    void idbDeleteMedia(mediaId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
