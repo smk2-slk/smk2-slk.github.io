@@ -30,6 +30,19 @@ import { loadPublicSnapshot, savePublicSnapshot } from './utils/siteCache';
 
 type RouteView = 'landing' | 'admin';
 
+const VALID_HASHES = new Set([
+  '#admin',
+  '#beranda',
+  '#visi-misi',
+  '#orgchart',
+  '#pencapaian',
+  '#berita',
+  '#kegiatan',
+  '#aplikasi',
+  '#profil',
+  '#kontak',
+]);
+
 function readRouteFromHash(): RouteView {
   if (typeof window === 'undefined') return 'landing';
   return window.location.hash === '#admin' ? 'admin' : 'landing';
@@ -148,11 +161,24 @@ const AppShell: React.FC = () => {
   }, [config, apps, activities, news, achievements, isLoadingConfig]);
 
   useEffect(() => {
-    const handleHashChange = () => {
+    const normalizeUrl = () => {
+      const { hostname, pathname, search, hash } = window.location;
+      const isCustomDomain = hostname === 'smk2-slk.web.id' || hostname === 'www.smk2-slk.web.id';
+      const needsPathReset = pathname === '/index.html' || (isCustomDomain && pathname !== '/');
+      const needsHashReset = Boolean(hash && !VALID_HASHES.has(hash));
+      if (needsPathReset || needsHashReset) {
+        const nextHash = hash && VALID_HASHES.has(hash) ? hash : '';
+        window.history.replaceState(
+          null,
+          '',
+          `${needsPathReset ? '/' : pathname}${needsPathReset ? '' : search}${nextHash}`
+        );
+      }
       setRoute(readRouteFromHash());
     };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    normalizeUrl();
+    window.addEventListener('hashchange', normalizeUrl);
+    return () => window.removeEventListener('hashchange', normalizeUrl);
   }, []);
 
   useEffect(() => {

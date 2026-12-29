@@ -329,17 +329,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.02em]">
-                  <span className="text-[#C8102E]">Kebijakan Resmi</span>
-                  <span className="text-slate-300" aria-hidden="true">·</span>
+                  {config.visionKicker.trim() && (
+                    <span className="text-[#C8102E]">{config.visionKicker.trim()}</span>
+                  )}
+                  {config.visionKicker.trim() && (
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                  )}
                   <span className="font-mono text-[#0B1426] font-medium">QOSHE 2026</span>
                 </div>
                 <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                  Visi, Misi &amp; Sasaran MK3/K2LE
+                  {config.visionTitle.trim() || 'Visi, Misi & Sasaran MK3/K2LE'}
                 </h2>
               </div>
-              <p className="text-sm text-slate-600 max-w-md leading-relaxed">
-                Dokumen kebijakan terintegrasi resmi PT. SKS Listrik Kalimantan yang ditetapkan 01 Januari 2026 dan ditampilkan secara statis dalam mode hanya baca.
-              </p>
+              {config.visionSubtitle.trim() && (
+                <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+                  {config.visionSubtitle}
+                </p>
+              )}
             </div>
 
             <div className="mt-8">
@@ -371,14 +377,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.02em]">
-                  <span className="text-[#C8102E]">Struktur Organisasi</span>
+                  {config.orgchartKicker.trim() && (
+                    <span className="text-[#C8102E]">{config.orgchartKicker.trim()}</span>
+                  )}
+                  {config.orgchartKicker.trim() && config.orgchartPeriod.trim() && (
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                  )}
                   {config.orgchartPeriod.trim() && (
-                    <>
-                      <span className="text-slate-300" aria-hidden="true">·</span>
-                      <span className="font-mono text-[#0B1426] font-medium">
-                        {config.orgchartPeriod.trim()}
-                      </span>
-                    </>
+                    <span className="font-mono text-[#0B1426] font-medium">
+                      {config.orgchartPeriod.trim()}
+                    </span>
                   )}
                 </div>
                 <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
@@ -437,16 +445,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/10">
               <div className="max-w-xl">
-                <p className="text-xs font-semibold text-[#EAB308] tracking-[0.02em]">
-                  Apresiasi &amp; Penghargaan
-                </p>
+                {config.achievementsSectionKicker.trim() && (
+                  <p className="text-xs font-semibold text-[#EAB308] tracking-[0.02em]">
+                    {config.achievementsSectionKicker.trim()}
+                  </p>
+                )}
                 <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
-                  Pencapaian &amp; Penghargaan
+                  {config.achievementsSectionTitle.trim() || 'Pencapaian & Penghargaan'}
                 </h2>
               </div>
-              <p className="text-sm text-slate-300 max-w-sm leading-relaxed">
-                Rekam jejak penghargaan keselamatan ketenagalistrikan termasuk Subroto Award serta pencapaian lainnya.
-              </p>
+              {config.achievementsSectionSubtitle.trim() && (
+                <p className="text-sm text-slate-300 max-w-sm leading-relaxed">
+                  {config.achievementsSectionSubtitle}
+                </p>
+              )}
             </div>
 
             {isLoadingConfig ? (
@@ -552,16 +564,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-xl">
-                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-                  Publikasi &amp; Sosial
-                </p>
+                {config.newsSectionKicker.trim() && (
+                  <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                    {config.newsSectionKicker.trim()}
+                  </p>
+                )}
                 <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                  Berita &amp; Publikasi Eksternal
+                  {config.newsSectionTitle.trim() || 'Berita & Publikasi Eksternal'}
                 </h2>
               </div>
-              <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
-                Liputan media luar, rilis resmi, serta kegiatan sosial dan hubungan eksternal bersama masyarakat maupun instansi terkait.
-              </p>
+              {config.newsSectionSubtitle.trim() && (
+                <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+                  {config.newsSectionSubtitle}
+                </p>
+              )}
             </div>
 
             {isLoadingConfig ? (
@@ -656,6 +672,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
         {/* Activity Photo Slider Section */}
         <ActivitySlider
+          kicker={config.activitiesSectionKicker}
           title={config.activitiesSectionTitle}
           subtitle={config.activitiesSectionSubtitle}
           slides={activities}
@@ -667,17 +684,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
               <div className="max-w-xl">
-                <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
-                  Aplikasi Internal
-                </p>
+                {config.appsSectionKicker.trim() && (
+                  <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                    {config.appsSectionKicker.trim()}
+                  </p>
+                )}
                 <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
-                  Aplikasi &amp; Alat Bantu Kerja Karyawan
+                  {config.appsSectionTitle.trim() || 'Aplikasi & Alat Bantu Kerja Karyawan'}
                 </h2>
               </div>
               <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
                 {isLoadingConfig
                   ? 'Memuat daftar aplikasi terbaru...'
-                  : 'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.'}
+                  : config.appsSectionSubtitle}
               </p>
             </div>
 

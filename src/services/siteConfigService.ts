@@ -144,6 +144,11 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
     heroImageUrl: sanitizeImageRef(raw.heroImageUrl, ''),
     approvalImageUrl: sanitizeImageRef(raw.approvalImageUrl, ''),
     auditImageUrl: sanitizeImageRef(raw.auditImageUrl, ''),
+    activitiesSectionKicker: clampString(
+      raw.activitiesSectionKicker,
+      SITE_FIELD_LIMITS.activitiesSectionKicker,
+      DEFAULT_SITE_CONFIG.activitiesSectionKicker
+    ),
     activitiesSectionTitle: clampString(
       raw.activitiesSectionTitle,
       SITE_FIELD_LIMITS.activitiesSectionTitle,
@@ -153,6 +158,71 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
       raw.activitiesSectionSubtitle,
       SITE_FIELD_LIMITS.activitiesSectionSubtitle,
       DEFAULT_SITE_CONFIG.activitiesSectionSubtitle
+    ),
+    visionKicker: clampString(
+      raw.visionKicker,
+      SITE_FIELD_LIMITS.visionKicker,
+      DEFAULT_SITE_CONFIG.visionKicker
+    ),
+    visionTitle: clampString(
+      raw.visionTitle,
+      SITE_FIELD_LIMITS.visionTitle,
+      DEFAULT_SITE_CONFIG.visionTitle
+    ),
+    visionSubtitle: clampString(
+      raw.visionSubtitle,
+      SITE_FIELD_LIMITS.visionSubtitle,
+      DEFAULT_SITE_CONFIG.visionSubtitle
+    ),
+    orgchartKicker: clampString(
+      raw.orgchartKicker,
+      SITE_FIELD_LIMITS.orgchartKicker,
+      DEFAULT_SITE_CONFIG.orgchartKicker
+    ),
+    achievementsSectionKicker: clampString(
+      raw.achievementsSectionKicker,
+      SITE_FIELD_LIMITS.achievementsSectionKicker,
+      DEFAULT_SITE_CONFIG.achievementsSectionKicker
+    ),
+    achievementsSectionTitle: clampString(
+      raw.achievementsSectionTitle,
+      SITE_FIELD_LIMITS.achievementsSectionTitle,
+      DEFAULT_SITE_CONFIG.achievementsSectionTitle
+    ),
+    achievementsSectionSubtitle: clampString(
+      raw.achievementsSectionSubtitle,
+      SITE_FIELD_LIMITS.achievementsSectionSubtitle,
+      DEFAULT_SITE_CONFIG.achievementsSectionSubtitle
+    ),
+    newsSectionKicker: clampString(
+      raw.newsSectionKicker,
+      SITE_FIELD_LIMITS.newsSectionKicker,
+      DEFAULT_SITE_CONFIG.newsSectionKicker
+    ),
+    newsSectionTitle: clampString(
+      raw.newsSectionTitle,
+      SITE_FIELD_LIMITS.newsSectionTitle,
+      DEFAULT_SITE_CONFIG.newsSectionTitle
+    ),
+    newsSectionSubtitle: clampString(
+      raw.newsSectionSubtitle,
+      SITE_FIELD_LIMITS.newsSectionSubtitle,
+      DEFAULT_SITE_CONFIG.newsSectionSubtitle
+    ),
+    appsSectionKicker: clampString(
+      raw.appsSectionKicker,
+      SITE_FIELD_LIMITS.appsSectionKicker,
+      DEFAULT_SITE_CONFIG.appsSectionKicker
+    ),
+    appsSectionTitle: clampString(
+      raw.appsSectionTitle,
+      SITE_FIELD_LIMITS.appsSectionTitle,
+      DEFAULT_SITE_CONFIG.appsSectionTitle
+    ),
+    appsSectionSubtitle: clampString(
+      raw.appsSectionSubtitle,
+      SITE_FIELD_LIMITS.appsSectionSubtitle,
+      DEFAULT_SITE_CONFIG.appsSectionSubtitle
     ),
     announcementText: clampString(
       raw.announcementText,
@@ -308,6 +378,11 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
     heroImageUrl: config.heroImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
     approvalImageUrl: config.approvalImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
     auditImageUrl: config.auditImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
+    activitiesSectionKicker: clampString(
+      config.activitiesSectionKicker,
+      SITE_FIELD_LIMITS.activitiesSectionKicker,
+      ''
+    ),
     activitiesSectionTitle: clampString(
       config.activitiesSectionTitle,
       SITE_FIELD_LIMITS.activitiesSectionTitle,
@@ -316,6 +391,59 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
     activitiesSectionSubtitle: clampString(
       config.activitiesSectionSubtitle,
       SITE_FIELD_LIMITS.activitiesSectionSubtitle,
+      ''
+    ),
+    visionKicker: clampString(config.visionKicker, SITE_FIELD_LIMITS.visionKicker, ''),
+    visionTitle: clampString(
+      config.visionTitle,
+      SITE_FIELD_LIMITS.visionTitle,
+      DEFAULT_SITE_CONFIG.visionTitle
+    ),
+    visionSubtitle: clampString(config.visionSubtitle, SITE_FIELD_LIMITS.visionSubtitle, ''),
+    orgchartKicker: clampString(config.orgchartKicker, SITE_FIELD_LIMITS.orgchartKicker, ''),
+    achievementsSectionKicker: clampString(
+      config.achievementsSectionKicker,
+      SITE_FIELD_LIMITS.achievementsSectionKicker,
+      ''
+    ),
+    achievementsSectionTitle: clampString(
+      config.achievementsSectionTitle,
+      SITE_FIELD_LIMITS.achievementsSectionTitle,
+      DEFAULT_SITE_CONFIG.achievementsSectionTitle
+    ),
+    achievementsSectionSubtitle: clampString(
+      config.achievementsSectionSubtitle,
+      SITE_FIELD_LIMITS.achievementsSectionSubtitle,
+      ''
+    ),
+    newsSectionKicker: clampString(
+      config.newsSectionKicker,
+      SITE_FIELD_LIMITS.newsSectionKicker,
+      ''
+    ),
+    newsSectionTitle: clampString(
+      config.newsSectionTitle,
+      SITE_FIELD_LIMITS.newsSectionTitle,
+      DEFAULT_SITE_CONFIG.newsSectionTitle
+    ),
+    newsSectionSubtitle: clampString(
+      config.newsSectionSubtitle,
+      SITE_FIELD_LIMITS.newsSectionSubtitle,
+      ''
+    ),
+    appsSectionKicker: clampString(
+      config.appsSectionKicker,
+      SITE_FIELD_LIMITS.appsSectionKicker,
+      ''
+    ),
+    appsSectionTitle: clampString(
+      config.appsSectionTitle,
+      SITE_FIELD_LIMITS.appsSectionTitle,
+      DEFAULT_SITE_CONFIG.appsSectionTitle
+    ),
+    appsSectionSubtitle: clampString(
+      config.appsSectionSubtitle,
+      SITE_FIELD_LIMITS.appsSectionSubtitle,
       ''
     ),
     announcementText: clampString(config.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
@@ -425,16 +553,6 @@ export async function saveSiteConfigSection(
     if (heroImgErr) throw new Error(`Foto Utama: ${heroImgErr}`);
     localPatch = {
       heroImageUrl: draft.heroImageUrl.trim().slice(0, SITE_FIELD_LIMITS.imageUrl),
-      activitiesSectionTitle: clampString(
-        draft.activitiesSectionTitle,
-        SITE_FIELD_LIMITS.activitiesSectionTitle,
-        DEFAULT_SITE_CONFIG.activitiesSectionTitle
-      ),
-      activitiesSectionSubtitle: clampString(
-        draft.activitiesSectionSubtitle,
-        SITE_FIELD_LIMITS.activitiesSectionSubtitle,
-        ''
-      ),
     };
   } else {
     const announcementUrlErr = validatePortalUrlInput(draft.announcementUrl);
@@ -465,6 +583,74 @@ export async function saveSiteConfigSection(
           DEFAULT_SITE_CONFIG.heroCtaLabel
         ) || DEFAULT_SITE_CONFIG.heroCtaLabel,
       heroCaption: clampString(draft.heroCaption, SITE_FIELD_LIMITS.heroCaption, ''),
+      activitiesSectionKicker: clampString(
+        draft.activitiesSectionKicker,
+        SITE_FIELD_LIMITS.activitiesSectionKicker,
+        ''
+      ),
+      activitiesSectionTitle: clampString(
+        draft.activitiesSectionTitle,
+        SITE_FIELD_LIMITS.activitiesSectionTitle,
+        DEFAULT_SITE_CONFIG.activitiesSectionTitle
+      ),
+      activitiesSectionSubtitle: clampString(
+        draft.activitiesSectionSubtitle,
+        SITE_FIELD_LIMITS.activitiesSectionSubtitle,
+        ''
+      ),
+      visionKicker: clampString(draft.visionKicker, SITE_FIELD_LIMITS.visionKicker, ''),
+      visionTitle: clampString(
+        draft.visionTitle,
+        SITE_FIELD_LIMITS.visionTitle,
+        DEFAULT_SITE_CONFIG.visionTitle
+      ),
+      visionSubtitle: clampString(draft.visionSubtitle, SITE_FIELD_LIMITS.visionSubtitle, ''),
+      orgchartKicker: clampString(draft.orgchartKicker, SITE_FIELD_LIMITS.orgchartKicker, ''),
+      achievementsSectionKicker: clampString(
+        draft.achievementsSectionKicker,
+        SITE_FIELD_LIMITS.achievementsSectionKicker,
+        ''
+      ),
+      achievementsSectionTitle: clampString(
+        draft.achievementsSectionTitle,
+        SITE_FIELD_LIMITS.achievementsSectionTitle,
+        DEFAULT_SITE_CONFIG.achievementsSectionTitle
+      ),
+      achievementsSectionSubtitle: clampString(
+        draft.achievementsSectionSubtitle,
+        SITE_FIELD_LIMITS.achievementsSectionSubtitle,
+        ''
+      ),
+      newsSectionKicker: clampString(
+        draft.newsSectionKicker,
+        SITE_FIELD_LIMITS.newsSectionKicker,
+        ''
+      ),
+      newsSectionTitle: clampString(
+        draft.newsSectionTitle,
+        SITE_FIELD_LIMITS.newsSectionTitle,
+        DEFAULT_SITE_CONFIG.newsSectionTitle
+      ),
+      newsSectionSubtitle: clampString(
+        draft.newsSectionSubtitle,
+        SITE_FIELD_LIMITS.newsSectionSubtitle,
+        ''
+      ),
+      appsSectionKicker: clampString(
+        draft.appsSectionKicker,
+        SITE_FIELD_LIMITS.appsSectionKicker,
+        ''
+      ),
+      appsSectionTitle: clampString(
+        draft.appsSectionTitle,
+        SITE_FIELD_LIMITS.appsSectionTitle,
+        DEFAULT_SITE_CONFIG.appsSectionTitle
+      ),
+      appsSectionSubtitle: clampString(
+        draft.appsSectionSubtitle,
+        SITE_FIELD_LIMITS.appsSectionSubtitle,
+        ''
+      ),
       announcementText: clampString(draft.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
       announcementEnabled: Boolean(draft.announcementEnabled),
       announcementLabel: clampString(draft.announcementLabel, SITE_FIELD_LIMITS.announcementLabel, ''),

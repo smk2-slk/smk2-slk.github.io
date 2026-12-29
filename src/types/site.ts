@@ -123,8 +123,22 @@ export interface SiteConfig {
   heroImageUrl: string;
   approvalImageUrl: string;
   auditImageUrl: string;
+  activitiesSectionKicker: string;
   activitiesSectionTitle: string;
   activitiesSectionSubtitle: string;
+  visionKicker: string;
+  visionTitle: string;
+  visionSubtitle: string;
+  orgchartKicker: string;
+  achievementsSectionKicker: string;
+  achievementsSectionTitle: string;
+  achievementsSectionSubtitle: string;
+  newsSectionKicker: string;
+  newsSectionTitle: string;
+  newsSectionSubtitle: string;
+  appsSectionKicker: string;
+  appsSectionTitle: string;
+  appsSectionSubtitle: string;
   announcementText: string;
   announcementEnabled: boolean;
   announcementLabel: string;
@@ -265,9 +279,27 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroImageUrl: '',
   approvalImageUrl: '',
   auditImageUrl: '',
-  activitiesSectionTitle: 'Dokumentasi Kegiatan',
+  activitiesSectionKicker: 'Kegiatan Internal',
+  activitiesSectionTitle: 'Dokumentasi Kegiatan Internal',
   activitiesSectionSubtitle:
     'Rangkaian kegiatan keselamatan ketenagalistrikan, inspeksi teknis, dan evaluasi kepatuhan yang telah dilaksanakan di unit IPP3 Kalteng–1.',
+  visionKicker: 'Kebijakan Resmi',
+  visionTitle: 'Visi, Misi & Sasaran MK3/K2LE',
+  visionSubtitle:
+    'Dokumen kebijakan terintegrasi resmi PT. SKS Listrik Kalimantan yang ditetapkan 01 Januari 2026 dan ditampilkan secara statis dalam mode hanya baca.',
+  orgchartKicker: 'Struktur Organisasi',
+  achievementsSectionKicker: 'Apresiasi & Penghargaan',
+  achievementsSectionTitle: 'Pencapaian & Penghargaan',
+  achievementsSectionSubtitle:
+    'Rekam jejak penghargaan keselamatan ketenagalistrikan termasuk Subroto Award serta pencapaian lainnya.',
+  newsSectionKicker: 'Publikasi & Sosial',
+  newsSectionTitle: 'Berita & Publikasi Eksternal',
+  newsSectionSubtitle:
+    'Liputan media luar, rilis resmi, serta kegiatan sosial dan hubungan eksternal bersama masyarakat maupun instansi terkait.',
+  appsSectionKicker: 'Aplikasi Internal',
+  appsSectionTitle: 'Aplikasi & Alat Bantu Kerja Karyawan',
+  appsSectionSubtitle:
+    'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.',
   announcementText: '',
   announcementEnabled: false,
   announcementLabel: 'Info Penting',
@@ -324,8 +356,22 @@ export const SITE_FIELD_LIMITS = {
   heroCtaLabel: 48,
   heroCaption: 160,
   imageUrl: 600,
+  activitiesSectionKicker: 60,
   activitiesSectionTitle: 100,
   activitiesSectionSubtitle: 240,
+  visionKicker: 60,
+  visionTitle: 120,
+  visionSubtitle: 320,
+  orgchartKicker: 60,
+  achievementsSectionKicker: 60,
+  achievementsSectionTitle: 100,
+  achievementsSectionSubtitle: 240,
+  newsSectionKicker: 60,
+  newsSectionTitle: 100,
+  newsSectionSubtitle: 240,
+  appsSectionKicker: 60,
+  appsSectionTitle: 100,
+  appsSectionSubtitle: 240,
   activityTitle: 120,
   activityDateLabel: 60,
   activityDescription: 320,

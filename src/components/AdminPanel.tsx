@@ -373,8 +373,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         return {
           ...prev,
           heroImageUrl: config.heroImageUrl,
-          activitiesSectionTitle: config.activitiesSectionTitle,
-          activitiesSectionSubtitle: config.activitiesSectionSubtitle,
           updatedAt: config.updatedAt,
           updatedBy: config.updatedBy,
         };
@@ -389,6 +387,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         heroSubtitle: config.heroSubtitle,
         heroCtaLabel: config.heroCtaLabel,
         heroCaption: config.heroCaption,
+        activitiesSectionKicker: config.activitiesSectionKicker,
+        activitiesSectionTitle: config.activitiesSectionTitle,
+        activitiesSectionSubtitle: config.activitiesSectionSubtitle,
+        visionKicker: config.visionKicker,
+        visionTitle: config.visionTitle,
+        visionSubtitle: config.visionSubtitle,
+        orgchartKicker: config.orgchartKicker,
+        achievementsSectionKicker: config.achievementsSectionKicker,
+        achievementsSectionTitle: config.achievementsSectionTitle,
+        achievementsSectionSubtitle: config.achievementsSectionSubtitle,
+        newsSectionKicker: config.newsSectionKicker,
+        newsSectionTitle: config.newsSectionTitle,
+        newsSectionSubtitle: config.newsSectionSubtitle,
+        appsSectionKicker: config.appsSectionKicker,
+        appsSectionTitle: config.appsSectionTitle,
+        appsSectionSubtitle: config.appsSectionSubtitle,
         announcementText: config.announcementText,
         announcementEnabled: config.announcementEnabled,
         announcementLabel: config.announcementLabel,
@@ -554,8 +568,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const pick = (c: SiteConfig) =>
       JSON.stringify({
         heroImageUrl: c.heroImageUrl,
-        activitiesSectionTitle: c.activitiesSectionTitle,
-        activitiesSectionSubtitle: c.activitiesSectionSubtitle,
       });
     return pick(draft) !== pick(config);
   }, [draft, config]);
@@ -571,6 +583,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         heroSubtitle: c.heroSubtitle,
         heroCtaLabel: c.heroCtaLabel,
         heroCaption: c.heroCaption,
+        activitiesSectionKicker: c.activitiesSectionKicker,
+        activitiesSectionTitle: c.activitiesSectionTitle,
+        activitiesSectionSubtitle: c.activitiesSectionSubtitle,
+        visionKicker: c.visionKicker,
+        visionTitle: c.visionTitle,
+        visionSubtitle: c.visionSubtitle,
+        orgchartKicker: c.orgchartKicker,
+        achievementsSectionKicker: c.achievementsSectionKicker,
+        achievementsSectionTitle: c.achievementsSectionTitle,
+        achievementsSectionSubtitle: c.achievementsSectionSubtitle,
+        newsSectionKicker: c.newsSectionKicker,
+        newsSectionTitle: c.newsSectionTitle,
+        newsSectionSubtitle: c.newsSectionSubtitle,
+        appsSectionKicker: c.appsSectionKicker,
+        appsSectionTitle: c.appsSectionTitle,
+        appsSectionSubtitle: c.appsSectionSubtitle,
         announcementText: c.announcementText,
         announcementEnabled: c.announcementEnabled,
         announcementLabel: c.announcementLabel,
@@ -2442,52 +2470,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
-            {/* Activity Section Heading */}
-            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
-              <h2 className="font-display text-lg font-bold text-[#0B1426] pb-4 border-b border-slate-100">
-                Judul Bagian Galeri Kegiatan
-              </h2>
-              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-                    Judul Bagian
-                  </label>
-                  <input
-                    type="text"
-                    value={draft.activitiesSectionTitle}
-                    maxLength={SITE_FIELD_LIMITS.activitiesSectionTitle}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, activitiesSectionTitle: e.target.value }))
-                    }
-                    className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
-                    Subjudul / Keterangan Singkat
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={draft.activitiesSectionSubtitle}
-                    maxLength={SITE_FIELD_LIMITS.activitiesSectionSubtitle}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, activitiesSectionSubtitle: e.target.value }))
-                    }
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
-                  />
-                </div>
-              </div>
+            {/* Hero Save & Link to Section Headings */}
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+              <p className="text-xs sm:text-sm text-slate-600">
+                Untuk mengubah label kecil, judul, atau keterangan di tiap bagian (Visi &amp; Misi, Pencapaian, Berita, Kegiatan, dan Aplikasi), buka tab{' '}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('content')}
+                  className="font-semibold text-[#0B1426] underline underline-offset-2 hover:text-[#C8102E] cursor-pointer"
+                >
+                  Konten Website
+                </button>
+                .
+              </p>
               {sectionErrors.media && (
                 <div className="mt-4 flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-[#991B1B]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
                   <span>{sectionErrors.media}</span>
                 </div>
               )}
-              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className={`text-xs font-medium ${isMediaDirty ? 'text-amber-700' : 'text-slate-500'}`}>
                   {isMediaDirty
-                    ? 'Ada perubahan foto hero atau judul galeri yang belum disimpan.'
-                    : 'Foto hero dan judul galeri sudah tersimpan.'}
+                    ? 'Ada perubahan foto utama yang belum disimpan.'
+                    : 'Foto utama sudah tersimpan.'}
                 </span>
                 <button
                   type="button"
@@ -2500,7 +2506,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                  <span>{savingSection === 'media' ? 'Menyimpan...' : 'Simpan Foto & Judul'}</span>
+                  <span>{savingSection === 'media' ? 'Menyimpan...' : 'Simpan Foto Utama'}</span>
                 </button>
               </div>
             </div>
@@ -2697,6 +2703,298 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <span>{sectionErrors.content}</span>
               </div>
             )}
+
+            {/* Unified Section Headings & Descriptions */}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                  Judul &amp; Keterangan Tiap Bagian
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Atur label kecil, judul utama, dan kalimat penjelasan pada setiap panel di halaman depan. Kosongkan label atau keterangan jika ingin menyembunyikannya.
+                </p>
+              </div>
+
+              <div className="mt-5 divide-y divide-slate-100">
+                {/* 1. Visi & Misi */}
+                <div className="pb-5 first:pt-0">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">1. Bagian Visi &amp; Misi</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.visionKicker}
+                        maxLength={SITE_FIELD_LIMITS.visionKicker}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, visionKicker: e.target.value }))}
+                        placeholder="Kebijakan Resmi"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.visionTitle}
+                        maxLength={SITE_FIELD_LIMITS.visionTitle}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, visionTitle: e.target.value }))}
+                        placeholder="Visi, Misi & Sasaran MK3/K2LE"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.visionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.visionSubtitle}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, visionSubtitle: e.target.value }))}
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Struktur Organisasi (kicker only; rest in Orgchart tab) */}
+                <div className="py-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <p className="text-xs font-bold text-[#C8102E]">2. Bagian Struktur Organisasi</p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('orgchart')}
+                      className="text-xs font-medium text-slate-600 hover:text-[#0B1426] underline underline-offset-2 cursor-pointer"
+                    >
+                      Judul, periode &amp; deskripsi di tab Orgchart
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.orgchartKicker}
+                        maxLength={SITE_FIELD_LIMITS.orgchartKicker}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, orgchartKicker: e.target.value }))}
+                        placeholder="Struktur Organisasi"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Pencapaian & Penghargaan */}
+                <div className="py-5">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">3. Bagian Pencapaian &amp; Penghargaan</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.achievementsSectionKicker}
+                        maxLength={SITE_FIELD_LIMITS.achievementsSectionKicker}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, achievementsSectionKicker: e.target.value }))
+                        }
+                        placeholder="Apresiasi & Penghargaan"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.achievementsSectionTitle}
+                        maxLength={SITE_FIELD_LIMITS.achievementsSectionTitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, achievementsSectionTitle: e.target.value }))
+                        }
+                        placeholder="Pencapaian & Penghargaan"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.achievementsSectionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.achievementsSectionSubtitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, achievementsSectionSubtitle: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Berita & Publikasi Eksternal */}
+                <div className="py-5">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">4. Bagian Berita &amp; Publikasi Eksternal</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.newsSectionKicker}
+                        maxLength={SITE_FIELD_LIMITS.newsSectionKicker}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, newsSectionKicker: e.target.value }))
+                        }
+                        placeholder="Publikasi & Sosial"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.newsSectionTitle}
+                        maxLength={SITE_FIELD_LIMITS.newsSectionTitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, newsSectionTitle: e.target.value }))
+                        }
+                        placeholder="Berita & Publikasi Eksternal"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.newsSectionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.newsSectionSubtitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, newsSectionSubtitle: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Kegiatan Internal */}
+                <div className="py-5">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">5. Bagian Kegiatan Internal</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.activitiesSectionKicker}
+                        maxLength={SITE_FIELD_LIMITS.activitiesSectionKicker}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, activitiesSectionKicker: e.target.value }))
+                        }
+                        placeholder="Kegiatan Internal"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.activitiesSectionTitle}
+                        maxLength={SITE_FIELD_LIMITS.activitiesSectionTitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, activitiesSectionTitle: e.target.value }))
+                        }
+                        placeholder="Dokumentasi Kegiatan Internal"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.activitiesSectionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.activitiesSectionSubtitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, activitiesSectionSubtitle: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6. Aplikasi Internal */}
+                <div className="pt-5">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">6. Bagian Aplikasi</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.appsSectionKicker}
+                        maxLength={SITE_FIELD_LIMITS.appsSectionKicker}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, appsSectionKicker: e.target.value }))
+                        }
+                        placeholder="Aplikasi Internal"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.appsSectionTitle}
+                        maxLength={SITE_FIELD_LIMITS.appsSectionTitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, appsSectionTitle: e.target.value }))
+                        }
+                        placeholder="Aplikasi & Alat Bantu Kerja Karyawan"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.appsSectionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.appsSectionSubtitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({ ...prev, appsSectionSubtitle: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Identity & Hero Section */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-7">

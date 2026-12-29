@@ -132,7 +132,12 @@ service cloud.firestore {
         'brandTitle', 'companyName', 'facilityLabel',
         'heroKicker', 'heroTitle', 'heroSubtitle', 'heroCtaLabel', 'heroCaption',
         'heroImageUrl', 'approvalImageUrl', 'auditImageUrl',
-        'activitiesSectionTitle', 'activitiesSectionSubtitle',
+        'activitiesSectionKicker', 'activitiesSectionTitle', 'activitiesSectionSubtitle',
+        'visionKicker', 'visionTitle', 'visionSubtitle',
+        'orgchartKicker',
+        'achievementsSectionKicker', 'achievementsSectionTitle', 'achievementsSectionSubtitle',
+        'newsSectionKicker', 'newsSectionTitle', 'newsSectionSubtitle',
+        'appsSectionKicker', 'appsSectionTitle', 'appsSectionSubtitle',
         'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
         'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote', 'orgchartMembers',
         'approvalPortal', 'auditPortal',
@@ -165,8 +170,22 @@ service cloud.firestore {
         && isSafeImageRef(data.heroImageUrl, 600)
         && isSafeImageRef(data.approvalImageUrl, 600)
         && isSafeImageRef(data.auditImageUrl, 600)
+        && (!('activitiesSectionKicker' in data) || (data.activitiesSectionKicker is string && data.activitiesSectionKicker.size() <= 60))
         && data.activitiesSectionTitle is string && data.activitiesSectionTitle.size() <= 100
         && data.activitiesSectionSubtitle is string && data.activitiesSectionSubtitle.size() <= 240
+        && (!('visionKicker' in data) || (data.visionKicker is string && data.visionKicker.size() <= 60))
+        && (!('visionTitle' in data) || (data.visionTitle is string && data.visionTitle.size() <= 120))
+        && (!('visionSubtitle' in data) || (data.visionSubtitle is string && data.visionSubtitle.size() <= 320))
+        && (!('orgchartKicker' in data) || (data.orgchartKicker is string && data.orgchartKicker.size() <= 60))
+        && (!('achievementsSectionKicker' in data) || (data.achievementsSectionKicker is string && data.achievementsSectionKicker.size() <= 60))
+        && (!('achievementsSectionTitle' in data) || (data.achievementsSectionTitle is string && data.achievementsSectionTitle.size() <= 100))
+        && (!('achievementsSectionSubtitle' in data) || (data.achievementsSectionSubtitle is string && data.achievementsSectionSubtitle.size() <= 240))
+        && (!('newsSectionKicker' in data) || (data.newsSectionKicker is string && data.newsSectionKicker.size() <= 60))
+        && (!('newsSectionTitle' in data) || (data.newsSectionTitle is string && data.newsSectionTitle.size() <= 100))
+        && (!('newsSectionSubtitle' in data) || (data.newsSectionSubtitle is string && data.newsSectionSubtitle.size() <= 240))
+        && (!('appsSectionKicker' in data) || (data.appsSectionKicker is string && data.appsSectionKicker.size() <= 60))
+        && (!('appsSectionTitle' in data) || (data.appsSectionTitle is string && data.appsSectionTitle.size() <= 100))
+        && (!('appsSectionSubtitle' in data) || (data.appsSectionSubtitle is string && data.appsSectionSubtitle.size() <= 240))
         && data.announcementText is string && data.announcementText.size() <= 240
         && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
         && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
@@ -227,6 +246,20 @@ service cloud.firestore {
         && (!changed.hasAny(['governanceTitle']) || (data.governanceTitle is string && data.governanceTitle.size() <= 120))
         && (!changed.hasAny(['governanceBody']) || (data.governanceBody is string && data.governanceBody.size() <= 500))
         && (!changed.hasAny(['contactEmail']) || (data.contactEmail is string && data.contactEmail.size() <= 160))
+        && (!changed.hasAny(['activitiesSectionKicker']) || (data.activitiesSectionKicker is string && data.activitiesSectionKicker.size() <= 60))
+        && (!changed.hasAny(['visionKicker']) || (data.visionKicker is string && data.visionKicker.size() <= 60))
+        && (!changed.hasAny(['visionTitle']) || (data.visionTitle is string && data.visionTitle.size() <= 120))
+        && (!changed.hasAny(['visionSubtitle']) || (data.visionSubtitle is string && data.visionSubtitle.size() <= 320))
+        && (!changed.hasAny(['orgchartKicker']) || (data.orgchartKicker is string && data.orgchartKicker.size() <= 60))
+        && (!changed.hasAny(['achievementsSectionKicker']) || (data.achievementsSectionKicker is string && data.achievementsSectionKicker.size() <= 60))
+        && (!changed.hasAny(['achievementsSectionTitle']) || (data.achievementsSectionTitle is string && data.achievementsSectionTitle.size() <= 100))
+        && (!changed.hasAny(['achievementsSectionSubtitle']) || (data.achievementsSectionSubtitle is string && data.achievementsSectionSubtitle.size() <= 240))
+        && (!changed.hasAny(['newsSectionKicker']) || (data.newsSectionKicker is string && data.newsSectionKicker.size() <= 60))
+        && (!changed.hasAny(['newsSectionTitle']) || (data.newsSectionTitle is string && data.newsSectionTitle.size() <= 100))
+        && (!changed.hasAny(['newsSectionSubtitle']) || (data.newsSectionSubtitle is string && data.newsSectionSubtitle.size() <= 240))
+        && (!changed.hasAny(['appsSectionKicker']) || (data.appsSectionKicker is string && data.appsSectionKicker.size() <= 60))
+        && (!changed.hasAny(['appsSectionTitle']) || (data.appsSectionTitle is string && data.appsSectionTitle.size() <= 100))
+        && (!changed.hasAny(['appsSectionSubtitle']) || (data.appsSectionSubtitle is string && data.appsSectionSubtitle.size() <= 240))
         && (!changed.hasAny(['contactAddress']) || (data.contactAddress is string && data.contactAddress.size() <= 240))
         && (!changed.hasAny(['footerNote']) || (data.footerNote is string && data.footerNote.size() <= 200));
     }

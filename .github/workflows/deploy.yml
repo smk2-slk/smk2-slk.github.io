@@ -44,7 +44,10 @@ jobs:
 
       - name: Prepare GitHub Pages output (404, CNAME, .nojekyll)
         run: |
-          cp dist/index.html dist/404.html
+          if [ ! -f dist/404.html ]; then
+            echo "ERROR: dist/404.html is missing"
+            exit 1
+          fi
           printf 'smk2-slk.web.id\n' > dist/CNAME
           touch dist/.nojekyll
           if grep -q '/src/main.tsx' dist/index.html; then
