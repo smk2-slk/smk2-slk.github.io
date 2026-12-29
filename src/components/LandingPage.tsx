@@ -292,6 +292,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     imageRef={config.heroImageUrl}
                     alt={config.heroCaption || config.companyName}
                     isLoading={isLoadingConfig}
+                    version={config.updatedAt?.getTime()}
                     className="w-full h-full object-cover"
                     fallbackNode={<div className="w-full h-full bg-slate-200" aria-hidden="true" />}
                   />
@@ -406,6 +407,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       imageRef={config.orgchartImageUrl}
                       alt={`${config.orgchartTitle} ${config.orgchartPeriod}`}
                       isLoading={isLoadingConfig}
+                      version={config.updatedAt?.getTime()}
                       className="w-full h-auto max-h-[640px] object-contain mx-auto bg-white"
                     />
                     <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1426]/85 text-white text-xs font-medium opacity-90 group-hover:opacity-100 transition-opacity">
@@ -489,6 +491,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             imageRef={item.imageUrl}
                             alt={item.title}
                             isLoading={isLoadingConfig}
+                            version={item.updatedAt?.getTime()}
                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                           <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B1426]/85 text-white text-[11px] font-medium opacity-90 group-hover:opacity-100">
@@ -603,6 +606,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         imageRef={item.imageUrl}
                         alt={item.title}
                         isLoading={isLoadingConfig}
+                        version={item.updatedAt?.getTime()}
                         className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
                         fallbackNode={
                           <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0B1426] to-[#172540] text-slate-300">
@@ -857,6 +861,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <ResolvedImage
               imageRef={config.orgchartImageUrl}
               alt={`${config.orgchartTitle} ${config.orgchartPeriod}`}
+              version={config.updatedAt?.getTime()}
               className="w-full h-auto object-contain mx-auto"
             />
           </div>
@@ -883,6 +888,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <ResolvedImage
                     imageRef={selectedNews.imageUrl}
                     alt={selectedNews.title}
+                    version={selectedNews.updatedAt?.getTime()}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -982,6 +988,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <ResolvedImage
                 imageRef={selectedAchievement.imageUrl}
                 alt={selectedAchievement.title}
+                version={selectedAchievement.updatedAt?.getTime()}
                 className="max-h-[70vh] w-auto object-contain"
               />
             </div>

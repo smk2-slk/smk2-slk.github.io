@@ -1,4 +1,5 @@
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { extractMediaId, MEDIA_REF_PREFIX, safeExternalUrl } from '../utils/safeUrl';
 
@@ -6,28 +7,69 @@ const SITE_MEDIA_COLLECTION = 'siteMedia';
 const MAX_DATA_URL_LENGTH = 480000; // Strictly below 500,000 rule limit (~360 KB binary)
 const DATA_URL_REGEX = /^data:image\/(jpeg|webp|png);base64,/i;
 
+const FIRESTORE_MEDIA_REST_BASE = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+  firebaseConfig.projectId
+)}/databases/${encodeURIComponent(
+  firebaseConfig.firestoreDatabaseId
+)}/documents/${SITE_MEDIA_COLLECTION}`;
+
 const IDB_NAME = 'smk2_media_cache_v1';
 const IDB_STORE = 'images';
 const IDB_VERSION = 1;
+const IDB_TIMEOUT_MS = 600;
+const REST_FETCH_TIMEOUT_MS = 10000;
+const SDK_FETCH_TIMEOUT_MS = 8000;
+const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h fallback when version is unknown
 
 interface CachedMediaRecord {
   id: string;
   dataUrl: string;
   savedAt: number;
+  version?: number;
 }
 
 const memoryCache = new Map<string, string>();
+const memoryMeta = new Map<string, { savedAt: number; version?: number }>();
 const inFlight = new Map<string, Promise<string | null>>();
 const revalidatedThisSession = new Set<string>();
 let idbPromise: Promise<IDBDatabase | null> | null = null;
+let idbDisabled = false;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, ms);
+    promise.then(
+      (value) => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(value);
+        }
+      },
+      () => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(fallback);
+        }
+      }
+    );
+  });
+}
 
 function openMediaDb(): Promise<IDBDatabase | null> {
-  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+  if (idbDisabled || typeof window === 'undefined' || !('indexedDB' in window)) {
     return Promise.resolve(null);
   }
   if (idbPromise) return idbPromise;
 
-  idbPromise = new Promise<IDBDatabase | null>((resolve) => {
+  const rawOpen = new Promise<IDBDatabase | null>((resolve) => {
     try {
       const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
       req.onupgradeneeded = () => {
@@ -37,20 +79,36 @@ function openMediaDb(): Promise<IDBDatabase | null> {
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onerror = () => {
+        idbDisabled = true;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        idbDisabled = true;
+        resolve(null);
+      };
     } catch {
+      idbDisabled = true;
       resolve(null);
     }
+  });
+
+  idbPromise = withTimeout(rawOpen, IDB_TIMEOUT_MS, null).then((dbInstance) => {
+    if (!dbInstance) {
+      idbDisabled = true;
+    }
+    return dbInstance;
   });
 
   return idbPromise;
 }
 
-async function idbGetMedia(mediaId: string): Promise<string | null> {
+async function idbGetMedia(mediaId: string): Promise<CachedMediaRecord | null> {
+  if (idbDisabled) return null;
   const dbInstance = await openMediaDb();
-  if (!dbInstance) return null;
-  return new Promise<string | null>((resolve) => {
+  if (!dbInstance || idbDisabled) return null;
+
+  const rawGet = new Promise<CachedMediaRecord | null>((resolve) => {
     try {
       const tx = dbInstance.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
@@ -58,7 +116,7 @@ async function idbGetMedia(mediaId: string): Promise<string | null> {
       req.onsuccess = () => {
         const rec = req.result as CachedMediaRecord | undefined;
         if (rec && typeof rec.dataUrl === 'string' && DATA_URL_REGEX.test(rec.dataUrl)) {
-          resolve(rec.dataUrl);
+          resolve(rec);
         } else {
           resolve(null);
         }
@@ -68,16 +126,25 @@ async function idbGetMedia(mediaId: string): Promise<string | null> {
       resolve(null);
     }
   });
+
+  return withTimeout(rawGet, IDB_TIMEOUT_MS, null);
 }
 
-async function idbSetMedia(mediaId: string, dataUrl: string): Promise<void> {
+async function idbSetMedia(mediaId: string, dataUrl: string, version?: number): Promise<void> {
+  if (idbDisabled) return;
   const dbInstance = await openMediaDb();
-  if (!dbInstance) return;
-  await new Promise<void>((resolve) => {
+  if (!dbInstance || idbDisabled) return;
+
+  const rawSet = new Promise<void>((resolve) => {
     try {
       const tx = dbInstance.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
-      const rec: CachedMediaRecord = { id: mediaId, dataUrl, savedAt: Date.now() };
+      const rec: CachedMediaRecord = {
+        id: mediaId,
+        dataUrl,
+        savedAt: Date.now(),
+        ...(typeof version === 'number' && version > 0 ? { version } : {}),
+      };
       store.put(rec);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
@@ -86,12 +153,16 @@ async function idbSetMedia(mediaId: string, dataUrl: string): Promise<void> {
       resolve();
     }
   });
+
+  await withTimeout(rawSet, IDB_TIMEOUT_MS, undefined);
 }
 
 async function idbDeleteMedia(mediaId: string): Promise<void> {
+  if (idbDisabled) return;
   const dbInstance = await openMediaDb();
-  if (!dbInstance) return;
-  await new Promise<void>((resolve) => {
+  if (!dbInstance || idbDisabled) return;
+
+  const rawDelete = new Promise<void>((resolve) => {
     try {
       const tx = dbInstance.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
@@ -103,6 +174,8 @@ async function idbDeleteMedia(mediaId: string): Promise<void> {
       resolve();
     }
   });
+
+  await withTimeout(rawDelete, IDB_TIMEOUT_MS, undefined);
 }
 
 /**
@@ -190,9 +263,11 @@ export async function uploadSiteMedia(
       updatedAt: serverTimestamp(),
       updatedBy,
     });
+    const now = Date.now();
     memoryCache.set(safeId, dataUrl);
+    memoryMeta.set(safeId, { savedAt: now, version: now });
     revalidatedThisSession.add(safeId);
-    void idbSetMedia(safeId, dataUrl);
+    void idbSetMedia(safeId, dataUrl, now);
     return {
       ref: `${MEDIA_REF_PREFIX}${safeId}`,
       previewUrl: dataUrl,
@@ -202,27 +277,95 @@ export async function uploadSiteMedia(
   }
 }
 
+export function isCachedVersionFresh(
+  mediaId: string,
+  expectedVersion?: number | null
+): boolean {
+  const meta = memoryMeta.get(mediaId);
+  if (!meta) return false;
+  if (typeof expectedVersion === 'number' && expectedVersion > 0) {
+    if (typeof meta.version === 'number' && meta.version >= expectedVersion) {
+      return true;
+    }
+    return false;
+  }
+  return Date.now() - meta.savedAt < DEFAULT_CACHE_TTL_MS;
+}
+
 export function hasRevalidatedMedia(mediaId: string): boolean {
   return revalidatedThisSession.has(mediaId);
 }
 
 /**
- * Reads a cached data URL from memoryCache or IndexedDB without hitting Firestore.
+ * Reads a cached data URL from memoryCache or IndexedDB (bounded timeout) without hitting the network.
  */
-export async function readCachedSiteMedia(mediaId: string): Promise<string | null> {
+export async function readCachedSiteMedia(
+  mediaId: string,
+  expectedVersion?: number | null
+): Promise<{ dataUrl: string; isFresh: boolean } | null> {
   const mem = memoryCache.get(mediaId);
-  if (mem) return mem;
-  const disk = await idbGetMedia(mediaId);
-  if (disk) {
-    memoryCache.set(mediaId, disk);
-    return disk;
+  if (mem) {
+    return {
+      dataUrl: mem,
+      isFresh: isCachedVersionFresh(mediaId, expectedVersion) || revalidatedThisSession.has(mediaId),
+    };
+  }
+  if (idbDisabled) return null;
+  const rec = await idbGetMedia(mediaId);
+  if (rec) {
+    memoryCache.set(mediaId, rec.dataUrl);
+    memoryMeta.set(mediaId, { savedAt: rec.savedAt || Date.now(), version: rec.version });
+    const fresh = isCachedVersionFresh(mediaId, expectedVersion);
+    return { dataUrl: rec.dataUrl, isFresh: fresh };
   }
   return null;
 }
 
-async function fetchMediaDocWithRetry(mediaId: string): Promise<{ exists: boolean; dataUrl: string | null }> {
-  const maxAttempts = 2;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+interface MediaFetchResult {
+  exists: boolean;
+  dataUrl: string | null;
+  networkFailed?: boolean;
+}
+
+async function fetchMediaDocViaRest(mediaId: string): Promise<MediaFetchResult> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller
+    ? window.setTimeout(() => controller.abort(), REST_FETCH_TIMEOUT_MS)
+    : undefined;
+
+  try {
+    const res = await fetch(`${FIRESTORE_MEDIA_REST_BASE}/${encodeURIComponent(mediaId)}`, {
+      method: 'GET',
+      signal: controller?.signal,
+    });
+
+    if (res.status === 404) {
+      return { exists: false, dataUrl: null };
+    }
+    if (!res.ok) {
+      return { exists: true, dataUrl: null, networkFailed: true };
+    }
+
+    const json = (await res.json()) as {
+      fields?: { dataUrl?: { stringValue?: string } };
+    };
+    const dataUrl = json?.fields?.dataUrl?.stringValue;
+    if (typeof dataUrl === 'string' && DATA_URL_REGEX.test(dataUrl)) {
+      return { exists: true, dataUrl };
+    }
+    return { exists: false, dataUrl: null };
+  } catch {
+    return { exists: true, dataUrl: null, networkFailed: true };
+  } finally {
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+    }
+  }
+}
+
+async function fetchMediaDocViaSdk(mediaId: string): Promise<MediaFetchResult> {
+  const fallback: MediaFetchResult = { exists: true, dataUrl: null, networkFailed: true };
+  const task = (async (): Promise<MediaFetchResult> => {
     try {
       const snap = await getDoc(doc(db, SITE_MEDIA_COLLECTION, mediaId));
       if (!snap.exists()) {
@@ -233,23 +376,38 @@ async function fetchMediaDocWithRetry(mediaId: string): Promise<{ exists: boolea
         return { exists: true, dataUrl };
       }
       return { exists: false, dataUrl: null };
-    } catch (err) {
-      if (attempt < maxAttempts - 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 350));
-        continue;
-      }
-      console.warn(`Gagal memuat media ${mediaId}:`, err);
-      return { exists: true, dataUrl: null };
+    } catch {
+      return fallback;
     }
+  })();
+
+  return withTimeout(task, SDK_FETCH_TIMEOUT_MS, fallback);
+}
+
+async function fetchMediaDocResilient(mediaId: string): Promise<MediaFetchResult> {
+  // Primary: direct HTTP/2 Firestore REST GET (avoids WebChannel queuing/stalls for 21 large base64 images)
+  const restResult = await fetchMediaDocViaRest(mediaId);
+  if (restResult.dataUrl || !restResult.exists) {
+    return restResult;
   }
-  return { exists: true, dataUrl: null };
+
+  // Fallback: timed Firestore SDK getDoc in case REST endpoint was blocked or transiently failed
+  const sdkResult = await fetchMediaDocViaSdk(mediaId);
+  if (sdkResult.dataUrl || !sdkResult.exists) {
+    return sdkResult;
+  }
+
+  console.warn(`Gagal memuat media ${mediaId} dari REST maupun SDK.`);
+  return { exists: true, dataUrl: null, networkFailed: true };
 }
 
 export async function fetchSiteMediaUrl(
   mediaId: string,
-  options?: { forceRefresh?: boolean }
+  options?: { forceRefresh?: boolean; version?: number | null }
 ): Promise<string | null> {
   const forceRefresh = Boolean(options?.forceRefresh);
+  const version =
+    typeof options?.version === 'number' && options.version > 0 ? options.version : Date.now();
   if (!forceRefresh && memoryCache.has(mediaId) && revalidatedThisSession.has(mediaId)) {
     return memoryCache.get(mediaId) || null;
   }
@@ -260,15 +418,18 @@ export async function fetchSiteMediaUrl(
 
   const task = (async () => {
     try {
-      const result = await fetchMediaDocWithRetry(mediaId);
+      const result = await fetchMediaDocResilient(mediaId);
       if (result.dataUrl) {
+        const now = Date.now();
         memoryCache.set(mediaId, result.dataUrl);
+        memoryMeta.set(mediaId, { savedAt: now, version });
         revalidatedThisSession.add(mediaId);
-        void idbSetMedia(mediaId, result.dataUrl);
+        void idbSetMedia(mediaId, result.dataUrl, version);
         return result.dataUrl;
       }
       if (!result.exists) {
         memoryCache.delete(mediaId);
+        memoryMeta.delete(mediaId);
         revalidatedThisSession.add(mediaId);
         void idbDeleteMedia(mediaId);
         return null;
@@ -290,6 +451,7 @@ export async function deleteSiteMedia(mediaRef?: string | null): Promise<void> {
   try {
     await deleteDoc(doc(db, SITE_MEDIA_COLLECTION, mediaId));
     memoryCache.delete(mediaId);
+    memoryMeta.delete(mediaId);
     revalidatedThisSession.delete(mediaId);
     void idbDeleteMedia(mediaId);
   } catch (error) {

@@ -190,6 +190,7 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
                         <ResolvedImage
                           imageRef={slide.imageUrl}
                           alt={slide.title}
+                          version={slide.updatedAt?.getTime()}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -298,6 +299,7 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
                     <ResolvedImage
                       imageRef={slide.imageUrl}
                       alt={slide.title}
+                      version={slide.updatedAt?.getTime()}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -370,6 +372,7 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
               <ResolvedImage
                 imageRef={currentSlide.imageUrl}
                 alt={currentSlide.title}
+                version={currentSlide.updatedAt?.getTime()}
                 className="w-full h-full object-contain bg-[#0B1426]"
               />
             </div>

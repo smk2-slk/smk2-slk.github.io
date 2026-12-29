@@ -4,6 +4,7 @@ import {
   fetchSiteMediaUrl,
   getCachedImageSrc,
   hasRevalidatedMedia,
+  isCachedVersionFresh,
   readCachedSiteMedia,
 } from '../services/mediaService';
 import { extractMediaId } from '../utils/safeUrl';
@@ -16,6 +17,8 @@ interface ResolvedImageProps {
   fallbackNode?: React.ReactNode;
   /** When true (e.g. parent config/list still fetching), render a neutral loading indicator. */
   isLoading?: boolean;
+  /** Optional timestamp/version (e.g. updatedAt.getTime()) used to skip redundant network reads when cached. */
+  version?: number | null;
 }
 
 function isInlineDataUrl(url: string): boolean {
@@ -34,6 +37,7 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
   className = '',
   fallbackNode,
   isLoading = false,
+  version,
 }) => {
   const imgElRef = useRef<HTMLImageElement | null>(null);
   const [retryToken, setRetryToken] = useState(0);
@@ -119,9 +123,11 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
       setFetching(false);
       setImgLoaded(true);
 
-      // Revalidate silently once per session if not yet checked with server
-      if (!hasRevalidatedMedia(mediaId)) {
-        fetchSiteMediaUrl(mediaId).then((freshUrl) => {
+      // Only revalidate if version changed / cache expired and not yet checked this session
+      const needsRefresh =
+        !hasRevalidatedMedia(mediaId) && !isCachedVersionFresh(mediaId, version);
+      if (needsRefresh) {
+        fetchSiteMediaUrl(mediaId, { version }).then((freshUrl) => {
           if (!active) return;
           if (freshUrl && freshUrl !== prevSrcRef.current) {
             prevSrcRef.current = freshUrl;
@@ -140,7 +146,7 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
       };
     }
 
-    // 2. Check IndexedDB cache for instant repeat loads, then fetch/revalidate from Firestore
+    // 2. Check IndexedDB cache (bounded timeout) for instant repeat loads, then fetch from Firestore if missing/stale
     const forceRefresh = retryToken > 0;
     setFetching(true);
     if (!memCached) {
@@ -153,14 +159,17 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
       let showedLocal = Boolean(memCached);
 
       if (!forceRefresh && !showedLocal) {
-        const diskCached = await readCachedSiteMedia(mediaId);
+        const diskCached = await readCachedSiteMedia(mediaId, version);
         if (!active) return;
         if (diskCached) {
           showedLocal = true;
-          prevSrcRef.current = diskCached;
-          setResolvedSrc(diskCached);
+          prevSrcRef.current = diskCached.dataUrl;
+          setResolvedSrc(diskCached.dataUrl);
           setImgLoaded(true);
           setFetching(false);
+          if (diskCached.isFresh || hasRevalidatedMedia(mediaId)) {
+            return;
+          }
         }
       }
 
@@ -168,7 +177,7 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
         return;
       }
 
-      const freshUrl = await fetchSiteMediaUrl(mediaId, { forceRefresh });
+      const freshUrl = await fetchSiteMediaUrl(mediaId, { forceRefresh, version });
       if (!active) return;
 
       if (freshUrl) {
@@ -196,7 +205,7 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
     return () => {
       active = false;
     };
-  }, [imageRef, fallbackSrc, isLoading, retryToken]);
+  }, [imageRef, fallbackSrc, isLoading, retryToken, version]);
 
   // Catch browser-cached images that completed before React attached onLoad
   useLayoutEffect(() => {
