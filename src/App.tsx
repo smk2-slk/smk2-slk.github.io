@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './components/LandingPage';
@@ -7,6 +7,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { ToastContainer } from './components/ToastContainer';
 import { initAuthListener, signOutAdmin, testConnection } from './lib/firebase';
 import {
+  buildDefaultAppsFromConfig,
   checkIsAuthorizedAdmin,
   fetchPublicAchievements,
   fetchPublicActivities,
@@ -25,6 +26,7 @@ import {
   SiteNewsItem,
   ToastMessage,
 } from './types/site';
+import { loadPublicSnapshot, savePublicSnapshot } from './utils/siteCache';
 
 type RouteView = 'landing' | 'admin';
 
@@ -34,13 +36,22 @@ function readRouteFromHash(): RouteView {
 }
 
 const AppShell: React.FC = () => {
+  const [cachedInitial] = useState(() => loadPublicSnapshot());
   const [route, setRoute] = useState<RouteView>(readRouteFromHash);
-  const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [apps, setApps] = useState<SiteAppItem[]>([]);
-  const [activities, setActivities] = useState<ActivitySlide[]>(DEFAULT_ACTIVITIES);
-  const [news, setNews] = useState<SiteNewsItem[]>([]);
-  const [achievements, setAchievements] = useState<SiteAchievementItem[]>(DEFAULT_ACHIEVEMENTS);
+  const [config, setConfig] = useState<SiteConfig>(
+    () => cachedInitial?.config ?? DEFAULT_SITE_CONFIG
+  );
+  const [apps, setApps] = useState<SiteAppItem[]>(() => cachedInitial?.apps ?? []);
+  const [activities, setActivities] = useState<ActivitySlide[]>(
+    () => cachedInitial?.activities ?? DEFAULT_ACTIVITIES
+  );
+  const [news, setNews] = useState<SiteNewsItem[]>(() => cachedInitial?.news ?? []);
+  const [achievements, setAchievements] = useState<SiteAchievementItem[]>(
+    () => cachedInitial?.achievements ?? DEFAULT_ACHIEVEMENTS
+  );
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
+  const [hasResolvedData, setHasResolvedData] = useState(() => Boolean(cachedInitial));
+  const hasServerDataRef = useRef(Boolean(cachedInitial));
 
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -66,7 +77,7 @@ const AppShell: React.FC = () => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  // Load landing config, dynamic apps, news, achievements & published activity slides once on boot
+  // Load landing config, dynamic apps, news, achievements & published activity slides in parallel
   useEffect(() => {
     let active = true;
     void testConnection();
@@ -75,30 +86,66 @@ const AppShell: React.FC = () => {
       fetchPublicActivities(),
       fetchPublicNews(),
       fetchPublicAchievements(),
+      fetchPublicApps(DEFAULT_SITE_CONFIG),
     ])
       .then(
-        async ([
-          { config: loaded },
-          { activities: loadedActs },
-          { news: loadedNews },
-          { achievements: loadedAchievements },
+        ([
+          configRes,
+          actsRes,
+          newsRes,
+          achRes,
+          appsRes,
         ]) => {
-          const { apps: loadedApps } = await fetchPublicApps(loaded);
           if (!active) return;
-          setConfig(loaded);
-          setActivities(loadedActs);
-          setNews(loadedNews);
-          setAchievements(loadedAchievements);
-          setApps(loadedApps);
+
+          const nextConfig =
+            configRes.fromServer || !cachedInitial ? configRes.config : cachedInitial.config;
+          const nextActivities =
+            actsRes.fromServer || !cachedInitial ? actsRes.activities : cachedInitial.activities;
+          const nextNews =
+            newsRes.fromServer || !cachedInitial ? newsRes.news : cachedInitial.news;
+          const nextAchievements =
+            achRes.fromServer || !cachedInitial ? achRes.achievements : cachedInitial.achievements;
+          const nextApps = appsRes.fromServer
+            ? appsRes.apps
+            : cachedInitial
+              ? cachedInitial.apps
+              : buildDefaultAppsFromConfig(nextConfig).filter((item) => item.active);
+
+          setConfig(nextConfig);
+          setActivities(nextActivities);
+          setNews(nextNews);
+          setAchievements(nextAchievements);
+          setApps(nextApps);
+
+          if (configRes.fromServer || appsRes.fromServer || newsRes.fromServer || actsRes.fromServer || achRes.fromServer) {
+            hasServerDataRef.current = true;
+            savePublicSnapshot({
+              config: nextConfig,
+              apps: nextApps,
+              activities: nextActivities,
+              news: nextNews,
+              achievements: nextAchievements,
+            });
+          }
         }
       )
       .finally(() => {
-        if (active) setIsLoadingConfig(false);
+        if (active) {
+          setHasResolvedData(true);
+          setIsLoadingConfig(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [cachedInitial]);
+
+  // Keep local snapshot in sync immediately after admin edits
+  useEffect(() => {
+    if (isLoadingConfig || !hasServerDataRef.current) return;
+    savePublicSnapshot({ config, apps, activities, news, achievements });
+  }, [config, apps, activities, news, achievements, isLoadingConfig]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -216,6 +263,26 @@ const AppShell: React.FC = () => {
     );
   }
 
+  if (!hasResolvedData) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col">
+        <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
+        <div className="flex-1 flex flex-col items-center justify-center gap-5 px-5 text-center">
+          <img
+            src="./assets/sks-esdm-logos.png"
+            alt="PT. SKS Listrik Kalimantan dan Kementerian ESDM"
+            className="h-10 sm:h-11 w-auto object-contain select-none"
+            draggable={false}
+          />
+          <div className="w-40 h-1 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+            <div className="h-full w-1/2 rounded-full bg-[#0B1426] animate-pulse" />
+          </div>
+          <p className="text-sm font-medium text-slate-600">Memuat Portal SMK2...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <LandingPage
@@ -224,7 +291,7 @@ const AppShell: React.FC = () => {
         activities={activities}
         news={news}
         achievements={achievements}
-        isLoadingConfig={isLoadingConfig}
+        isLoadingConfig={isLoadingConfig && !cachedInitial}
       />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>
