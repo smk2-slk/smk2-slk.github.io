@@ -13,17 +13,20 @@ import {
   fetchPublicActivities,
   fetchPublicApps,
   fetchPublicNews,
+  fetchPublicPublications,
   fetchSiteConfig,
 } from './services/siteConfigService';
 import {
   ActivitySlide,
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
+  DEFAULT_PUBLICATIONS,
   DEFAULT_SITE_CONFIG,
   SiteAchievementItem,
   SiteAppItem,
   SiteConfig,
   SiteNewsItem,
+  SitePublicationItem,
   ToastMessage,
 } from './types/site';
 import { loadPublicSnapshot, savePublicSnapshot } from './utils/siteCache';
@@ -39,6 +42,7 @@ const VALID_HASHES = new Set([
   '#berita',
   '#kegiatan',
   '#aplikasi',
+  '#research',
   '#profil',
   '#kontak',
 ]);
@@ -61,6 +65,11 @@ const AppShell: React.FC = () => {
   const [news, setNews] = useState<SiteNewsItem[]>(() => cachedInitial?.news ?? []);
   const [achievements, setAchievements] = useState<SiteAchievementItem[]>(
     () => cachedInitial?.achievements ?? DEFAULT_ACHIEVEMENTS
+  );
+  const [publications, setPublications] = useState<SitePublicationItem[]>(() =>
+    cachedInitial?.publications && cachedInitial.publications.length > 0
+      ? cachedInitial.publications
+      : DEFAULT_PUBLICATIONS
   );
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
   const [hasResolvedData, setHasResolvedData] = useState(() => Boolean(cachedInitial));
@@ -100,6 +109,7 @@ const AppShell: React.FC = () => {
       fetchPublicNews(),
       fetchPublicAchievements(),
       fetchPublicApps(DEFAULT_SITE_CONFIG),
+      fetchPublicPublications(),
     ])
       .then(
         ([
@@ -108,6 +118,7 @@ const AppShell: React.FC = () => {
           newsRes,
           achRes,
           appsRes,
+          pubRes,
         ]) => {
           if (!active) return;
 
@@ -124,14 +135,27 @@ const AppShell: React.FC = () => {
             : cachedInitial
               ? cachedInitial.apps
               : buildDefaultAppsFromConfig(nextConfig).filter((item) => item.active);
+          const nextPublications = pubRes.fromServer
+            ? pubRes.publications
+            : cachedInitial?.publications && cachedInitial.publications.length > 0
+              ? cachedInitial.publications
+              : pubRes.publications;
 
           setConfig(nextConfig);
           setActivities(nextActivities);
           setNews(nextNews);
           setAchievements(nextAchievements);
           setApps(nextApps);
+          setPublications(nextPublications);
 
-          if (configRes.fromServer || appsRes.fromServer || newsRes.fromServer || actsRes.fromServer || achRes.fromServer) {
+          if (
+            configRes.fromServer ||
+            appsRes.fromServer ||
+            newsRes.fromServer ||
+            actsRes.fromServer ||
+            achRes.fromServer ||
+            pubRes.fromServer
+          ) {
             hasServerDataRef.current = true;
             savePublicSnapshot({
               config: nextConfig,
@@ -139,6 +163,7 @@ const AppShell: React.FC = () => {
               activities: nextActivities,
               news: nextNews,
               achievements: nextAchievements,
+              publications: nextPublications,
             });
           }
         }
@@ -157,8 +182,8 @@ const AppShell: React.FC = () => {
   // Keep local snapshot in sync immediately after admin edits
   useEffect(() => {
     if (isLoadingConfig || !hasServerDataRef.current) return;
-    savePublicSnapshot({ config, apps, activities, news, achievements });
-  }, [config, apps, activities, news, achievements, isLoadingConfig]);
+    savePublicSnapshot({ config, apps, activities, news, achievements, publications });
+  }, [config, apps, activities, news, achievements, publications, isLoadingConfig]);
 
   useEffect(() => {
     const normalizeUrl = () => {
@@ -275,11 +300,13 @@ const AppShell: React.FC = () => {
           activities={activities}
           news={news}
           achievements={achievements}
+          publications={publications}
           onConfigSaved={setConfig}
           onAppsChanged={setApps}
           onActivitiesChanged={setActivities}
           onNewsChanged={setNews}
           onAchievementsChanged={setAchievements}
+          onPublicationsChanged={setPublications}
           onBackToSite={navigateToSite}
           onSignOut={() => void handleSignOut()}
           pushToast={pushToast}
@@ -317,6 +344,7 @@ const AppShell: React.FC = () => {
         activities={activities}
         news={news}
         achievements={achievements}
+        publications={publications}
         isLoadingConfig={isLoadingConfig && !cachedInitial}
       />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

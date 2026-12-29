@@ -72,6 +72,17 @@ export interface SiteAchievementItem {
   updatedBy?: string;
 }
 
+export interface SitePublicationItem {
+  id: string;
+  title: string;
+  url: string;
+  order: number;
+  active: boolean;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+  updatedBy?: string;
+}
+
 export interface OrgchartMembers {
   pjbu: string;
   pjk2: string;
@@ -139,6 +150,9 @@ export interface SiteConfig {
   appsSectionKicker: string;
   appsSectionTitle: string;
   appsSectionSubtitle: string;
+  publicationsSectionKicker: string;
+  publicationsSectionTitle: string;
+  publicationsSectionSubtitle: string;
   announcementText: string;
   announcementEnabled: boolean;
   announcementLabel: string;
@@ -189,6 +203,8 @@ export const MAX_SITE_APPS = 12;
 export const MAX_SITE_NEWS = 12;
 
 export const MAX_SITE_ACHIEVEMENTS = 12;
+
+export const MAX_SITE_PUBLICATIONS = 30;
 
 export function isOwnerAdminEmail(email?: string | null): boolean {
   if (!email) return false;
@@ -266,6 +282,89 @@ export const DEFAULT_ACHIEVEMENTS: SiteAchievementItem[] = [
   },
 ];
 
+export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
+  {
+    id: 'pub-ichveps-2023',
+    title:
+      'Island Stability Improvement Through Defense Scheme and Generation Control Parameters Optimization: Case Study in Central Kalimantan System',
+    url: '',
+    order: 1,
+    active: true,
+  },
+  {
+    id: 'pub-fast-cut-back-2024',
+    title:
+      'Study and Implementation of Fast Cut Back for Increasing Success Rate of House Load Operation Mode on Thermal Power Plant: Case Study in SLK Coal Fired Steam Power Plant in Central Kalimantan',
+    url: '',
+    order: 2,
+    active: true,
+  },
+  {
+    id: 'pub-elsevier-lca-2025',
+    title:
+      'Environmental impact assessment of a remote coal-fired power plant in Central Kalimantan: A life cycle assessment approach and mitigation strategies',
+    url: '',
+    order: 3,
+    active: true,
+  },
+  {
+    id: 'pub-ketapang-pss-2025',
+    title:
+      'Enhancing Stability of Kalimantan Interconnection After Ketapang Subsystem Integration Using PSS Optimization',
+    url: '',
+    order: 4,
+    active: true,
+  },
+  {
+    id: 'pub-bfp-scoop-tube-2025',
+    title:
+      'Predictive Modelling of Boiler Feed Pump Scoop Tube Opening Using ANN: a Comparative Study of LSTM, MLP, and NARX',
+    url: '',
+    order: 5,
+    active: true,
+  },
+  {
+    id: 'pub-steam-turbine-oil-2026',
+    title:
+      'Excessive Oil Moisture In Steam Turbine: Gland Steam Seal Failure And Its Resolution To Prevent Unscheduled Outage',
+    url: '',
+    order: 6,
+    active: true,
+  },
+  {
+    id: 'pub-cfb-boiler-thermal-2026',
+    title:
+      'Process Intensified Multivariate Evaluation of Long-term Thermal Efficiency and Operational Dynamics in Circulating Fluidized Bed Boilers',
+    url: '',
+    order: 7,
+    active: true,
+  },
+  {
+    id: 'pub-4e-steam-turbine-2026',
+    title:
+      'A comprehensive 4E - based evaluation of a 100 MW subcritical steam turbine: A multi-load operational assessment',
+    url: '',
+    order: 8,
+    active: true,
+  },
+  {
+    id: 'pub-rem-ml-boiler-2026',
+    title:
+      'Machine Learning-Based Modeling of Boiler Efficiency: Impact Analysis of Operational Variables Using Random Forest, XGBoost, and ANN',
+    url: '',
+    order: 9,
+    active: true,
+  },
+  {
+    id: 'pub-jii-coal-quality-2026',
+    title:
+      'Statistical Evaluation and Correlation Analysis of Monthly Coal Quality: Case Study in a Coal-Fired Power Plant (IPP-Kalteng-1)',
+    url: '',
+    order: 10,
+    active: true,
+  },
+];
+
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   brandTitle: 'SMK2 Kalteng–1',
   companyName: 'PT. SKS Listrik Kalimantan',
@@ -300,6 +399,10 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   appsSectionTitle: 'Aplikasi & Alat Bantu Kerja Karyawan',
   appsSectionSubtitle:
     'Gunakan salah satu aplikasi di bawah untuk membantu operasional dan kepatuhan SMK2 sehari-hari.',
+  publicationsSectionKicker: 'Riset & Publikasi',
+  publicationsSectionTitle: 'Research & Publication',
+  publicationsSectionSubtitle:
+    'Daftar publikasi ilmiah nasional dan internasional PT. SKS Listrik Kalimantan.',
   announcementText: '',
   announcementEnabled: false,
   announcementLabel: 'Info Penting',
@@ -372,6 +475,10 @@ export const SITE_FIELD_LIMITS = {
   appsSectionKicker: 60,
   appsSectionTitle: 100,
   appsSectionSubtitle: 240,
+  publicationsSectionKicker: 60,
+  publicationsSectionTitle: 100,
+  publicationsSectionSubtitle: 240,
+  publicationTitle: 300,
   activityTitle: 120,
   activityDateLabel: 60,
   activityDescription: 320,

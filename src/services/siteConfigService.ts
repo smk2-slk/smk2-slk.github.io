@@ -19,12 +19,14 @@ import {
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ORGCHART_MEMBERS,
+  DEFAULT_PUBLICATIONS,
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
   MAX_SITE_NEWS,
+  MAX_SITE_PUBLICATIONS,
   OrgchartMembers,
   PortalLinkConfig,
   SITE_FIELD_LIMITS,
@@ -33,6 +35,7 @@ import {
   SiteConfig,
   SiteMetricConfig,
   SiteNewsItem,
+  SitePublicationItem,
 } from '../types/site';
 import { hashEmailKey, isValidEmailAddress, normalizeEmail } from '../utils/emailKey';
 import { isMediaRef, safeExternalUrl } from '../utils/safeUrl';
@@ -43,6 +46,7 @@ const SITE_ACTIVITIES_COLLECTION = 'siteActivities';
 const SITE_APPS_COLLECTION = 'siteApps';
 const SITE_NEWS_COLLECTION = 'siteNews';
 const SITE_ACHIEVEMENTS_COLLECTION = 'siteAchievements';
+const SITE_PUBLICATIONS_COLLECTION = 'sitePublications';
 const ADMIN_USERS_COLLECTION = 'adminUsers';
 
 function clampString(value: unknown, maxLen: number, fallback = ''): string {
@@ -223,6 +227,21 @@ export function normalizeSiteConfig(raw: Record<string, unknown> | undefined): S
       raw.appsSectionSubtitle,
       SITE_FIELD_LIMITS.appsSectionSubtitle,
       DEFAULT_SITE_CONFIG.appsSectionSubtitle
+    ),
+    publicationsSectionKicker: clampString(
+      raw.publicationsSectionKicker,
+      SITE_FIELD_LIMITS.publicationsSectionKicker,
+      DEFAULT_SITE_CONFIG.publicationsSectionKicker
+    ),
+    publicationsSectionTitle: clampString(
+      raw.publicationsSectionTitle,
+      SITE_FIELD_LIMITS.publicationsSectionTitle,
+      DEFAULT_SITE_CONFIG.publicationsSectionTitle
+    ),
+    publicationsSectionSubtitle: clampString(
+      raw.publicationsSectionSubtitle,
+      SITE_FIELD_LIMITS.publicationsSectionSubtitle,
+      DEFAULT_SITE_CONFIG.publicationsSectionSubtitle
     ),
     announcementText: clampString(
       raw.announcementText,
@@ -446,6 +465,21 @@ export async function saveSiteConfig(config: SiteConfig): Promise<SiteConfig> {
       SITE_FIELD_LIMITS.appsSectionSubtitle,
       ''
     ),
+    publicationsSectionKicker: clampString(
+      config.publicationsSectionKicker,
+      SITE_FIELD_LIMITS.publicationsSectionKicker,
+      ''
+    ),
+    publicationsSectionTitle: clampString(
+      config.publicationsSectionTitle,
+      SITE_FIELD_LIMITS.publicationsSectionTitle,
+      DEFAULT_SITE_CONFIG.publicationsSectionTitle
+    ),
+    publicationsSectionSubtitle: clampString(
+      config.publicationsSectionSubtitle,
+      SITE_FIELD_LIMITS.publicationsSectionSubtitle,
+      ''
+    ),
     announcementText: clampString(config.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
     announcementEnabled: Boolean(config.announcementEnabled),
     announcementLabel: clampString(config.announcementLabel, SITE_FIELD_LIMITS.announcementLabel, ''),
@@ -649,6 +683,21 @@ export async function saveSiteConfigSection(
       appsSectionSubtitle: clampString(
         draft.appsSectionSubtitle,
         SITE_FIELD_LIMITS.appsSectionSubtitle,
+        ''
+      ),
+      publicationsSectionKicker: clampString(
+        draft.publicationsSectionKicker,
+        SITE_FIELD_LIMITS.publicationsSectionKicker,
+        ''
+      ),
+      publicationsSectionTitle: clampString(
+        draft.publicationsSectionTitle,
+        SITE_FIELD_LIMITS.publicationsSectionTitle,
+        DEFAULT_SITE_CONFIG.publicationsSectionTitle
+      ),
+      publicationsSectionSubtitle: clampString(
+        draft.publicationsSectionSubtitle,
+        SITE_FIELD_LIMITS.publicationsSectionSubtitle,
         ''
       ),
       announcementText: clampString(draft.announcementText, SITE_FIELD_LIMITS.announcementText, ''),
@@ -1379,6 +1428,157 @@ export async function seedDefaultAchievements(): Promise<SiteAchievementItem[]> 
       category: item.category,
       description: item.description,
       imageUrl: item.imageUrl,
+      order: item.order,
+      active: item.active,
+      isNew: true,
+    });
+    saved.push(res);
+  }
+  return saved;
+}
+
+// ------------------------------------------------------------------
+// Research & Publications (/sitePublications/{publicationId})
+// ------------------------------------------------------------------
+function mapPublicationDoc(id: string, data: Record<string, unknown>): SitePublicationItem {
+  const rawUrl = clampString(data.url, SITE_FIELD_LIMITS.portalUrl, '');
+  return {
+    id: clampString(data.id, 128, id) || id,
+    title: clampString(data.title, SITE_FIELD_LIMITS.publicationTitle, 'Publikasi') || 'Publikasi',
+    url: rawUrl ? safeExternalUrl(rawUrl) || '' : '',
+    order: typeof data.order === 'number' ? data.order : 0,
+    active: data.active !== false,
+    createdAt: toDateOrNull(data.createdAt),
+    updatedAt: toDateOrNull(data.updatedAt),
+    updatedBy: clampString(data.updatedBy, 160, ''),
+  };
+}
+
+export async function fetchPublicPublications(): Promise<{
+  publications: SitePublicationItem[];
+  fromServer: boolean;
+}> {
+  try {
+    const q = query(
+      collection(db, SITE_PUBLICATIONS_COLLECTION),
+      where('active', '==', true),
+      limit(MAX_SITE_PUBLICATIONS)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return {
+        publications: DEFAULT_PUBLICATIONS.map((item) => ({ ...item })),
+        fromServer: false,
+      };
+    }
+    const items = snap.docs
+      .map((d) => mapPublicationDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, MAX_SITE_PUBLICATIONS);
+    return { publications: items, fromServer: true };
+  } catch (error) {
+    console.warn('Unable to load sitePublications, using defaults:', error);
+    return {
+      publications: DEFAULT_PUBLICATIONS.map((item) => ({ ...item })),
+      fromServer: false,
+    };
+  }
+}
+
+export async function fetchAllPublicationsForAdmin(): Promise<SitePublicationItem[]> {
+  try {
+    const q = query(collection(db, SITE_PUBLICATIONS_COLLECTION), limit(MAX_SITE_PUBLICATIONS + 5));
+    const snap = await getDocs(q);
+    if (snap.empty) return [];
+    return snap.docs
+      .map((d) => mapPublicationDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, SITE_PUBLICATIONS_COLLECTION);
+  }
+}
+
+export async function saveSitePublication(
+  item: Omit<SitePublicationItem, 'createdAt' | 'updatedAt' | 'updatedBy'> & { isNew?: boolean }
+): Promise<SitePublicationItem> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Silakan masuk sebagai admin terlebih dahulu.');
+
+  const cleanTitle = clampString(item.title, SITE_FIELD_LIMITS.publicationTitle, '');
+  if (!cleanTitle) throw new Error('Judul paper wajib diisi.');
+
+  const urlErr = validatePortalUrlInput(item.url);
+  if (urlErr) throw new Error(`Tautan paper: ${urlErr}`);
+
+  const cleanId = item.id.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
+  const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
+  const order = Number.isFinite(item.order) ? Math.min(1000, Math.max(0, Math.round(item.order))) : 0;
+  const cleanUrl = item.url.trim().slice(0, SITE_FIELD_LIMITS.portalUrl);
+  const path = `${SITE_PUBLICATIONS_COLLECTION}/${cleanId}`;
+
+  try {
+    const docRef = doc(db, SITE_PUBLICATIONS_COLLECTION, cleanId);
+    const existing = item.isNew ? null : await getDoc(docRef);
+
+    if (existing && existing.exists()) {
+      await updateDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        url: cleanUrl,
+        order,
+        active: Boolean(item.active),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    } else {
+      const currentSnap = await getDocs(
+        query(collection(db, SITE_PUBLICATIONS_COLLECTION), limit(MAX_SITE_PUBLICATIONS + 1))
+      );
+      if (currentSnap.size >= MAX_SITE_PUBLICATIONS && !currentSnap.docs.some((d) => d.id === cleanId)) {
+        throw new Error(`Maksimal ${MAX_SITE_PUBLICATIONS} publikasi.`);
+      }
+      await setDoc(docRef, {
+        id: cleanId,
+        title: cleanTitle,
+        url: cleanUrl,
+        order,
+        active: Boolean(item.active),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+    }
+
+    return {
+      id: cleanId,
+      title: cleanTitle,
+      url: cleanUrl,
+      order,
+      active: Boolean(item.active),
+      updatedAt: new Date(),
+      updatedBy,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteSitePublication(id: string): Promise<void> {
+  const path = `${SITE_PUBLICATIONS_COLLECTION}/${id}`;
+  try {
+    await deleteDoc(doc(db, SITE_PUBLICATIONS_COLLECTION, id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDefaultPublications(): Promise<SitePublicationItem[]> {
+  const saved: SitePublicationItem[] = [];
+  for (const item of DEFAULT_PUBLICATIONS) {
+    const res = await saveSitePublication({
+      id: item.id,
+      title: item.title,
+      url: item.url,
       order: item.order,
       active: item.active,
       isNew: true,

@@ -72,6 +72,9 @@
         "appsSectionKicker": { "type": "string", "maxLength": 60 },
         "appsSectionTitle": { "type": "string", "maxLength": 100 },
         "appsSectionSubtitle": { "type": "string", "maxLength": 240 },
+        "publicationsSectionKicker": { "type": "string", "maxLength": 60 },
+        "publicationsSectionTitle": { "type": "string", "maxLength": 100 },
+        "publicationsSectionSubtitle": { "type": "string", "maxLength": 240 },
         "announcementText": { "type": "string", "maxLength": 240 },
         "announcementEnabled": { "type": "boolean" },
         "announcementLabel": { "type": "string", "maxLength": 40 },
@@ -201,6 +204,22 @@
       },
       "required": ["id", "title", "year", "issuer", "category", "description", "imageUrl", "order", "active", "createdAt", "updatedAt", "updatedBy"]
     },
+    "SitePublication": {
+      "title": "SitePublication",
+      "description": "Research paper or publication entry displayed as a title-only list with an external hyperlink in the Research & Publication section.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "url": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 }
+      },
+      "required": ["id", "title", "url", "order", "active", "createdAt", "updatedAt", "updatedBy"]
+    },
     "SiteMedia": {
       "title": "SiteMedia",
       "description": "Compressed image asset uploaded via the Admin Panel for the landing page photos or activity slider.",
@@ -251,6 +270,10 @@
     "/siteAchievements/{achievementId}": {
       "schema": { "$ref": "#/entities/SiteAchievement" },
       "description": "Ordered awards and achievements (such as Subroto Award) displayed on the public landing page."
+    },
+    "/sitePublications/{publicationId}": {
+      "schema": { "$ref": "#/entities/SitePublication" },
+      "description": "Ordered research papers and publications (max 30) displayed as a title list with external links on the public landing page."
     },
     "/siteMedia/{mediaId}": {
       "schema": { "$ref": "#/entities/SiteMedia" },

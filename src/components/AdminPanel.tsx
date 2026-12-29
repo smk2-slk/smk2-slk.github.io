@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookOpen,
   ClipboardCheck,
   ExternalLink,
   FileCheck2,
@@ -31,10 +32,12 @@ import {
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
   DEFAULT_ORGCHART_MEMBERS,
+  DEFAULT_PUBLICATIONS,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
   MAX_SITE_APPS,
   MAX_SITE_NEWS,
+  MAX_SITE_PUBLICATIONS,
   ORGCHART_ROLES,
   OrgchartRoleKey,
   OWNER_ADMIN_EMAILS,
@@ -43,6 +46,7 @@ import {
   SiteAppItem,
   SiteConfig,
   SiteNewsItem,
+  SitePublicationItem,
 } from '../types/site';
 import {
   addAdminUser,
@@ -51,10 +55,12 @@ import {
   deleteSiteAchievement,
   deleteSiteApp,
   deleteSiteNews,
+  deleteSitePublication,
   fetchAllAchievementsForAdmin,
   fetchAllActivitiesForAdmin,
   fetchAllAppsForAdmin,
   fetchAllNewsForAdmin,
+  fetchAllPublicationsForAdmin,
   listAdminUsers,
   removeAdminUser,
   saveActivitySlide,
@@ -62,10 +68,12 @@ import {
   saveSiteApp,
   saveSiteConfigSection,
   saveSiteNews,
+  saveSitePublication,
   SiteConfigSection,
   seedDefaultAchievements,
   seedDefaultActivitiesToFirestore,
   seedDefaultAppsFromConfig,
+  seedDefaultPublications,
   updateAdminUserStatus,
   validateImageRefInput,
   validatePortalUrlInput,
@@ -76,7 +84,15 @@ import { ConfirmModal } from './ConfirmModal';
 import { ResolvedImage } from './ResolvedImage';
 import { OrgchartDiagram } from './OrgchartDiagram';
 
-type AdminTab = 'apps' | 'orgchart' | 'news' | 'achievements' | 'media' | 'content' | 'admins';
+type AdminTab =
+  | 'apps'
+  | 'orgchart'
+  | 'news'
+  | 'achievements'
+  | 'publications'
+  | 'media'
+  | 'content'
+  | 'admins';
 
 interface AdminPanelProps {
   currentUser: User;
@@ -86,11 +102,13 @@ interface AdminPanelProps {
   activities: ActivitySlide[];
   news: SiteNewsItem[];
   achievements: SiteAchievementItem[];
+  publications: SitePublicationItem[];
   onConfigSaved: (next: SiteConfig) => void;
   onAppsChanged: (next: SiteAppItem[]) => void;
   onActivitiesChanged: (next: ActivitySlide[]) => void;
   onNewsChanged: (next: SiteNewsItem[]) => void;
   onAchievementsChanged: (next: SiteAchievementItem[]) => void;
+  onPublicationsChanged: (next: SitePublicationItem[]) => void;
   onBackToSite: () => void;
   onSignOut: () => void;
   pushToast: (title: string, message: string, severity: 'info' | 'warning' | 'success' | 'critical') => void;
@@ -237,11 +255,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   activities,
   news,
   achievements,
+  publications,
   onConfigSaved,
   onAppsChanged,
   onActivitiesChanged,
   onNewsChanged,
   onAchievementsChanged,
+  onPublicationsChanged,
   onBackToSite,
   onSignOut,
   pushToast,
@@ -338,6 +358,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [deleteAchTarget, setDeleteAchTarget] = useState<SiteAchievementItem | null>(null);
   const [deletingAch, setDeletingAch] = useState(false);
 
+  // Research & Publications admin state
+  const [adminPublications, setAdminPublications] = useState<SitePublicationItem[]>(publications);
+  const [publicationsSeeded, setPublicationsSeeded] = useState(false);
+  const [loadingPublications, setLoadingPublications] = useState(false);
+  const [seedingPublications, setSeedingPublications] = useState(false);
+  const [publicationError, setPublicationError] = useState<string | null>(null);
+  const [pubFormOpen, setPubFormOpen] = useState(false);
+  const [editingPubId, setEditingPubId] = useState<string | null>(null);
+  const [pubTitle, setPubTitle] = useState('');
+  const [pubUrl, setPubUrl] = useState('');
+  const [pubOrder, setPubOrder] = useState(1);
+  const [pubActive, setPubActive] = useState(true);
+  const [pubSaving, setPubSaving] = useState(false);
+  const [deletePubTarget, setDeletePubTarget] = useState<SitePublicationItem | null>(null);
+  const [deletingPub, setDeletingPub] = useState(false);
+
   // Admin list management (Owner only)
   const [adminUsers, setAdminUsers] = useState<AdminUserEntry[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(false);
@@ -403,6 +439,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         appsSectionKicker: config.appsSectionKicker,
         appsSectionTitle: config.appsSectionTitle,
         appsSectionSubtitle: config.appsSectionSubtitle,
+        publicationsSectionKicker: config.publicationsSectionKicker,
+        publicationsSectionTitle: config.publicationsSectionTitle,
+        publicationsSectionSubtitle: config.publicationsSectionSubtitle,
         announcementText: config.announcementText,
         announcementEnabled: config.announcementEnabled,
         announcementLabel: config.announcementLabel,
@@ -523,6 +562,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [activeTab]);
 
   useEffect(() => {
+    if (activeTab !== 'publications') return;
+    let active = true;
+    setLoadingPublications(true);
+    setPublicationError(null);
+    fetchAllPublicationsForAdmin()
+      .then((rows) => {
+        if (!active) return;
+        if (rows.length > 0) {
+          setAdminPublications(rows);
+          setPublicationsSeeded(true);
+        } else {
+          setAdminPublications(DEFAULT_PUBLICATIONS.map((item) => ({ ...item })));
+          setPublicationsSeeded(false);
+        }
+      })
+      .catch(() => {
+        if (active) setPublicationError('Gagal memuat daftar publikasi dari server.');
+      })
+      .finally(() => {
+        if (active) setLoadingPublications(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
     if (!isOwner || activeTab !== 'admins') return;
     let active = true;
     setLoadingAdmins(true);
@@ -599,6 +665,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         appsSectionKicker: c.appsSectionKicker,
         appsSectionTitle: c.appsSectionTitle,
         appsSectionSubtitle: c.appsSectionSubtitle,
+        publicationsSectionKicker: c.publicationsSectionKicker,
+        publicationsSectionTitle: c.publicationsSectionTitle,
+        publicationsSectionSubtitle: c.publicationsSectionSubtitle,
         announcementText: c.announcementText,
         announcementEnabled: c.announcementEnabled,
         announcementLabel: c.announcementLabel,
@@ -645,6 +714,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       .filter((item) => item.active)
       .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
     onAchievementsChanged(visible);
+  };
+
+  const syncPublicPublications = (allRows: SitePublicationItem[]) => {
+    const visible = allRows
+      .filter((item) => item.active)
+      .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    onPublicationsChanged(visible);
   };
 
   const clearSectionError = (section: SiteConfigSection) => {
@@ -1481,6 +1557,173 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // Research & Publications CRUD helpers
+  const handleSeedDefaultPublications = async () => {
+    setSeedingPublications(true);
+    setPublicationError(null);
+    try {
+      const saved = await seedDefaultPublications();
+      setAdminPublications(saved);
+      setPublicationsSeeded(true);
+      syncPublicPublications(saved);
+      pushToast(
+        'Daftar awal disimpan',
+        `${saved.length} judul paper siap dilengkapi hyperlinknya.`,
+        'success'
+      );
+    } catch (err) {
+      setPublicationError(err instanceof Error ? err.message : 'Gagal menyimpan daftar awal publikasi.');
+    } finally {
+      setSeedingPublications(false);
+    }
+  };
+
+  const openAddPublicationForm = () => {
+    if (adminPublications.length >= MAX_SITE_PUBLICATIONS) {
+      setPublicationError(`Maksimal ${MAX_SITE_PUBLICATIONS} publikasi.`);
+      return;
+    }
+    const nextOrder =
+      adminPublications.length > 0 ? Math.max(...adminPublications.map((p) => p.order)) + 1 : 1;
+    setEditingPubId(null);
+    setPubTitle('');
+    setPubUrl('');
+    setPubOrder(nextOrder);
+    setPubActive(true);
+    setPublicationError(null);
+    setPubFormOpen(true);
+  };
+
+  const openEditPublicationForm = (item: SitePublicationItem) => {
+    setEditingPubId(item.id);
+    setPubTitle(item.title);
+    setPubUrl(item.url);
+    setPubOrder(item.order);
+    setPubActive(item.active);
+    setPublicationError(null);
+    setPubFormOpen(true);
+  };
+
+  const handleSavePublication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPublicationError(null);
+    if (!pubTitle.trim()) {
+      setPublicationError('Judul paper wajib diisi.');
+      return;
+    }
+    const urlErr = validatePortalUrlInput(pubUrl);
+    if (urlErr) {
+      setPublicationError(`Tautan paper: ${urlErr}`);
+      return;
+    }
+    setPubSaving(true);
+    try {
+      let baseList = adminPublications;
+      if (!publicationsSeeded) {
+        baseList = await seedDefaultPublications();
+        setPublicationsSeeded(true);
+      }
+      const id = editingPubId || `pub-${Date.now()}`;
+      const saved = await saveSitePublication({
+        id,
+        title: pubTitle,
+        url: pubUrl,
+        order: pubOrder,
+        active: pubActive,
+        isNew: !editingPubId,
+      });
+      const nextList = [
+        ...baseList.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminPublications(nextList);
+      syncPublicPublications(nextList);
+      setPubFormOpen(false);
+      pushToast(
+        editingPubId ? 'Publikasi diperbarui' : 'Publikasi ditambahkan',
+        'Daftar Research & Publication telah diperbarui.',
+        'success'
+      );
+    } catch (err) {
+      setPublicationError(err instanceof Error ? err.message : 'Gagal menyimpan publikasi.');
+    } finally {
+      setPubSaving(false);
+    }
+  };
+
+  const handleMovePublication = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= adminPublications.length) return;
+    setPublicationError(null);
+    try {
+      let current = [...adminPublications];
+      if (!publicationsSeeded) {
+        current = await seedDefaultPublications();
+        setPublicationsSeeded(true);
+      }
+      const swapped = [...current];
+      const temp = swapped[index];
+      swapped[index] = swapped[targetIdx];
+      swapped[targetIdx] = temp;
+      const itemA = await saveSitePublication({ ...swapped[index], order: index + 1 });
+      const itemB = await saveSitePublication({ ...swapped[targetIdx], order: targetIdx + 1 });
+      const updated = swapped.map((row, i) => {
+        if (i === index) return itemA;
+        if (i === targetIdx) return itemB;
+        return row;
+      });
+      setAdminPublications(updated);
+      syncPublicPublications(updated);
+      pushToast('Urutan diperbarui', 'Urutan publikasi telah disimpan.', 'info');
+    } catch (err) {
+      setPublicationError(err instanceof Error ? err.message : 'Gagal mengubah urutan publikasi.');
+    }
+  };
+
+  const handleTogglePublicationActive = async (item: SitePublicationItem) => {
+    setPublicationError(null);
+    try {
+      let baseList = adminPublications;
+      if (!publicationsSeeded) {
+        baseList = await seedDefaultPublications();
+        setPublicationsSeeded(true);
+      }
+      const saved = await saveSitePublication({ ...item, active: !item.active });
+      const nextList = baseList
+        .map((row) => (row.id === saved.id ? saved : row))
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+      setAdminPublications(nextList);
+      syncPublicPublications(nextList);
+      pushToast(
+        saved.active ? 'Publikasi ditampilkan' : 'Publikasi disembunyikan',
+        saved.title,
+        'info'
+      );
+    } catch (err) {
+      setPublicationError(err instanceof Error ? err.message : 'Gagal memperbarui status publikasi.');
+    }
+  };
+
+  const handleConfirmDeletePublication = async () => {
+    if (!deletePubTarget) return;
+    setDeletingPub(true);
+    setPublicationError(null);
+    try {
+      if (publicationsSeeded) {
+        await deleteSitePublication(deletePubTarget.id);
+      }
+      const nextList = adminPublications.filter((item) => item.id !== deletePubTarget.id);
+      setAdminPublications(nextList);
+      syncPublicPublications(nextList);
+      setDeletePubTarget(null);
+      pushToast('Publikasi dihapus', 'Judul paper telah dihapus dari daftar.', 'info');
+    } catch (err) {
+      setPublicationError(err instanceof Error ? err.message : 'Gagal menghapus publikasi.');
+    } finally {
+      setDeletingPub(false);
+    }
+  };
+
   // Admin allowlist helpers
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1667,6 +1910,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           >
             <Trophy className="w-4 h-4" />
             <span>Pencapaian</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'publications'}
+            onClick={() => setActiveTab('publications')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === 'publications'
+                ? 'bg-white text-[#0B1426] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B1426]'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Research</span>
           </button>
 
           <button
@@ -2443,6 +2701,163 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
+        {/* TAB: Research & Publication */}
+        {activeTab === 'publications' && (
+          <div className="mt-6 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0B1426]">
+                    Research &amp; Publication
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Kelola daftar judul paper nasional &amp; internasional beserta hyperlink tombol &ldquo;Lihat&rdquo; (maksimal{' '}
+                    <span className="font-semibold text-[#0B1426]">{MAX_SITE_PUBLICATIONS} paper</span>).{' '}
+                    <span className="font-mono text-xs text-slate-500 tabular-nums">
+                      [{adminPublications.length} / {MAX_SITE_PUBLICATIONS}]
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {!publicationsSeeded && !loadingPublications && (
+                    <button
+                      type="button"
+                      disabled={seedingPublications}
+                      onClick={() => void handleSeedDefaultPublications()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      {seedingPublications && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Simpan Daftar Awal</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={adminPublications.length >= MAX_SITE_PUBLICATIONS}
+                    onClick={openAddPublicationForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      {adminPublications.length >= MAX_SITE_PUBLICATIONS
+                        ? `Maks. ${MAX_SITE_PUBLICATIONS} Paper`
+                        : 'Tambah Paper'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {publicationError && (
+                <div className="mx-6 mt-4 flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{publicationError}</span>
+                </div>
+              )}
+
+              {loadingPublications ? (
+                <div className="px-6 py-10 text-sm text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat daftar publikasi...</span>
+                </div>
+              ) : adminPublications.length === 0 ? (
+                <div className="px-6 py-10 text-sm text-slate-500">
+                  Belum ada data publikasi. Klik <span className="font-semibold">Tambah Paper</span> untuk menambahkan judul.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {adminPublications.map((item, idx) => {
+                    const validUrl = safeExternalUrl(item.url);
+                    return (
+                      <div
+                        key={item.id}
+                        className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="font-mono font-medium text-[#C8102E] tabular-nums">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              className={
+                                item.active
+                                  ? 'text-emerald-700 font-medium'
+                                  : 'text-amber-700 font-medium'
+                              }
+                            >
+                              {item.active ? 'Ditampilkan' : 'Disembunyikan'}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            {validUrl ? (
+                              <a
+                                href={validUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-blue-700 hover:underline font-medium"
+                              >
+                                <span>Tautan aktif</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">Belum ada tautan</span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm font-semibold text-[#0B1426] leading-snug">
+                            {item.title}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => void handleMovePublication(idx, -1)}
+                            aria-label="Pindah ke atas"
+                            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === adminPublications.length - 1}
+                            onClick={() => void handleMovePublication(idx, 1)}
+                            aria-label="Pindah ke bawah"
+                            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePublicationActive(item)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {item.active ? 'Sembunyikan' : 'Tampilkan'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditPublicationForm(item)}
+                            aria-label={`Edit ${item.title}`}
+                            className="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletePubTarget(item)}
+                            aria-label={`Hapus ${item.title}`}
+                            className="p-2 rounded-lg border border-red-200 text-[#C8102E] hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* TAB 2: Front-Page Hero Photo & Activity Gallery Slider */}
         {activeTab === 'media' && (
           <div className="mt-6 space-y-6">
@@ -2987,6 +3402,68 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         maxLength={SITE_FIELD_LIMITS.appsSectionSubtitle}
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, appsSectionSubtitle: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 7. Research & Publication */}
+                <div className="pt-5">
+                  <p className="text-xs font-bold text-[#C8102E] mb-3">
+                    7. Bagian Research &amp; Publication
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Label Kecil
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.publicationsSectionKicker}
+                        maxLength={SITE_FIELD_LIMITS.publicationsSectionKicker}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            publicationsSectionKicker: e.target.value,
+                          }))
+                        }
+                        placeholder="Riset & Publikasi"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Judul Bagian
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.publicationsSectionTitle}
+                        maxLength={SITE_FIELD_LIMITS.publicationsSectionTitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            publicationsSectionTitle: e.target.value,
+                          }))
+                        }
+                        placeholder="Research & Publication"
+                        className="w-full h-10 px-3.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                        Keterangan / Deskripsi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draft.publicationsSectionSubtitle}
+                        maxLength={SITE_FIELD_LIMITS.publicationsSectionSubtitle}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            publicationsSectionSubtitle: e.target.value,
+                          }))
                         }
                         className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
                       />
@@ -4256,6 +4733,141 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         loading={deletingAch}
         onConfirm={() => void handleConfirmDeleteAchievement()}
         onCancel={() => setDeleteAchTarget(null)}
+      />
+
+      {/* Research & Publication Modal */}
+      {pubFormOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pub-modal-title"
+          onClick={() => !pubSaving && setPubFormOpen(false)}
+        >
+          <form
+            onSubmit={handleSavePublication}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-xl max-h-[92vh] overflow-y-auto animate-fade-slide"
+          >
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
+              <h3 id="pub-modal-title" className="font-display text-lg font-bold text-[#0B1426]">
+                {editingPubId ? 'Edit Publikasi' : 'Tambah Publikasi'}
+              </h3>
+              <button
+                type="button"
+                disabled={pubSaving}
+                onClick={() => setPubFormOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup form"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {publicationError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#C8102E]" />
+                  <span>{publicationError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Judul Paper *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={pubTitle}
+                  maxLength={SITE_FIELD_LIMITS.publicationTitle}
+                  onChange={(e) => setPubTitle(e.target.value)}
+                  placeholder="Masukkan judul lengkap paper..."
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:border-[#0B1426] resize-y"
+                />
+                <p className="mt-1 text-[11px] text-slate-400 text-right font-mono tabular-nums">
+                  {pubTitle.length} / {SITE_FIELD_LIMITS.publicationTitle}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                  Tautan Paper (Hyperlink tombol &ldquo;Lihat&rdquo;)
+                </label>
+                <input
+                  type="url"
+                  value={pubUrl}
+                  maxLength={SITE_FIELD_LIMITS.portalUrl}
+                  onChange={(e) => setPubUrl(e.target.value)}
+                  placeholder="https://doi.org/... atau https://ieeexplore.ieee.org/..."
+                  className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Opsional. Kosongkan jika tautan belum tersedia. Harus diawali https:// atau http://.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Urutan Tampil
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={pubOrder}
+                    onChange={(e) => setPubOrder(Number(e.target.value) || 0)}
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer pt-5">
+                  <input
+                    type="checkbox"
+                    checked={pubActive}
+                    onChange={(e) => setPubActive(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 accent-[#0B1426]"
+                  />
+                  <span>Tampilkan di halaman depan</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5 rounded-b-xl">
+              <button
+                type="button"
+                disabled={pubSaving}
+                onClick={() => setPubFormOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={pubSaving}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0B1426] hover:bg-[#172540] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {pubSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{pubSaving ? 'Menyimpan...' : 'Simpan Paper'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(deletePubTarget)}
+        title="Hapus publikasi?"
+        description={
+          deletePubTarget
+            ? `Judul "${deletePubTarget.title}" akan dihapus dari daftar Research & Publication.`
+            : ''
+        }
+        confirmLabel="Hapus Paper"
+        tone="danger"
+        loading={deletingPub}
+        onConfirm={() => void handleConfirmDeletePublication()}
+        onCancel={() => setDeletePubTarget(null)}
       />
 
       <ConfirmModal

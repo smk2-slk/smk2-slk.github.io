@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUpRight,
   Award,
+  BookOpen,
   Building2,
   ClipboardCheck,
   FileCheck2,
@@ -20,6 +21,7 @@ import {
   SiteAppItem,
   SiteConfig,
   SiteNewsItem,
+  SitePublicationItem,
 } from '../types/site';
 import { safeExternalUrl } from '../utils/safeUrl';
 import { ResolvedImage } from './ResolvedImage';
@@ -33,6 +35,7 @@ interface LandingPageProps {
   activities: ActivitySlide[];
   news: SiteNewsItem[];
   achievements: SiteAchievementItem[];
+  publications: SitePublicationItem[];
   isLoadingConfig: boolean;
 }
 
@@ -111,6 +114,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   activities,
   news,
   achievements,
+  publications,
   isLoadingConfig,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -139,6 +143,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Berita', href: '#berita' },
     { label: 'Kegiatan', href: '#kegiatan' },
     { label: 'Aplikasi', href: '#aplikasi' },
+    { label: 'Research & Publication', href: '#research' },
     { label: 'Profil & Kontak', href: '#kontak' },
   ];
 
@@ -147,28 +152,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Top Corporate Stripe & Navigation */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
         <div className="h-1 w-full esdm-ribbon" aria-hidden="true" />
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 lg:gap-4">
           {/* Zone 1: Company & ESDM logos + brand wordmark pinned top-left */}
           <a
             href="#beranda"
-            className="flex items-center gap-2.5 sm:gap-3 shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 shrink-0"
             aria-label={`${config.brandTitle} — ${config.companyName}`}
           >
             <img
               src="./assets/sks-esdm-logos.png"
               alt={`${config.companyName} dan Kementerian ESDM`}
-              className="h-5 sm:h-6 lg:h-7 xl:h-8 w-auto object-contain select-none shrink-0"
+              className="h-5 sm:h-6 lg:h-6 xl:h-7 w-auto object-contain select-none shrink-0"
               draggable={false}
             />
             <span className="h-5 w-px bg-slate-200 shrink-0" aria-hidden="true" />
-            <span className="font-display text-sm sm:text-base lg:text-lg font-bold tracking-tight text-[#0B1426] whitespace-nowrap shrink-0">
+            <span className="font-display text-sm sm:text-base lg:text-[15px] xl:text-lg font-bold tracking-tight text-[#0B1426] whitespace-nowrap shrink-0">
               {config.brandTitle}
             </span>
           </a>
 
           {/* Zone 2: Clean single-line navigation links */}
           <nav
-            className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-[12.5px] xl:text-[13.5px] font-medium text-slate-600 ml-auto"
+            className="hidden lg:flex items-center gap-2.5 xl:gap-4 text-[12px] xl:text-[13px] font-medium text-slate-600 ml-auto"
             aria-label="Navigasi utama"
           >
             {navItems.map((item) => (
@@ -732,6 +737,85 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   />
                 ))}
               </div>
+            )}
+          </div>
+        </section>
+
+        {/* Research & Publication Section */}
+        <section id="research" className="bg-white border-t border-slate-200 scroll-mt-16">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-slate-200">
+              <div className="max-w-xl">
+                {config.publicationsSectionKicker.trim() && (
+                  <p className="text-xs font-semibold text-[#C8102E] tracking-[0.02em]">
+                    {config.publicationsSectionKicker.trim()}
+                  </p>
+                )}
+                <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#0B1426] tracking-tight text-balance">
+                  {config.publicationsSectionTitle.trim() || 'Research & Publication'}
+                </h2>
+              </div>
+              {config.publicationsSectionSubtitle.trim() && (
+                <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
+                  {config.publicationsSectionSubtitle}
+                </p>
+              )}
+            </div>
+
+            {isLoadingConfig ? (
+              <div className="mt-8 border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="px-5 py-4 h-[60px]" aria-hidden="true" />
+                ))}
+              </div>
+            ) : publications.length === 0 ? (
+              <div className="mt-8 py-12 px-6 text-center bg-[#F5F7FA] border border-slate-200 rounded-xl">
+                <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="mt-3 text-sm font-medium text-slate-700">
+                  Belum ada daftar publikasi yang ditampilkan.
+                </p>
+              </div>
+            ) : (
+              <ol className="mt-8 border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white overflow-hidden">
+                {publications.map((pub, idx) => {
+                  const validUrl = safeExternalUrl(pub.url);
+                  return (
+                    <li
+                      key={pub.id}
+                      className="px-4 sm:px-6 py-4 flex items-start sm:items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                    >
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        <span className="font-mono text-xs font-semibold text-[#C8102E] tabular-nums pt-0.5 shrink-0 w-6">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-sm sm:text-[15px] font-medium text-[#0B1426] leading-snug">
+                          {pub.title}
+                        </span>
+                      </div>
+                      {validUrl ? (
+                        <a
+                          href={validUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#0B1426] hover:bg-[#0B1426] hover:text-white text-xs font-semibold text-[#0B1426] transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <span>Lihat</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Tautan belum diatur oleh admin"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-100 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed whitespace-nowrap shrink-0"
+                        >
+                          <span>Lihat</span>
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </div>
         </section>

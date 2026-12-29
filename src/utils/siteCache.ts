@@ -6,6 +6,7 @@ import {
   SiteAppItem,
   SiteConfig,
   SiteNewsItem,
+  SitePublicationItem,
 } from '../types/site';
 
 const CACHE_KEY = 'smk2_public_snapshot_v1';
@@ -16,6 +17,7 @@ export interface PublicSiteSnapshot {
   activities: ActivitySlide[];
   news: SiteNewsItem[];
   achievements: SiteAchievementItem[];
+  publications: SitePublicationItem[];
   savedAt: number;
 }
 
@@ -87,6 +89,7 @@ export function loadPublicSnapshot(): PublicSiteSnapshot | null {
       activities: reviveItemDates<ActivitySlide>(parsed.activities),
       news: reviveItemDates<SiteNewsItem>(parsed.news),
       achievements: reviveItemDates<SiteAchievementItem>(parsed.achievements),
+      publications: reviveItemDates<SitePublicationItem>(parsed.publications),
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
     };
   } catch {
@@ -105,6 +108,7 @@ export function savePublicSnapshot(snapshot: Omit<PublicSiteSnapshot, 'savedAt'>
         activities: serializeItemDates(snapshot.activities),
         news: serializeItemDates(snapshot.news),
         achievements: serializeItemDates(snapshot.achievements),
+        publications: serializeItemDates(snapshot.publications),
         savedAt: Date.now(),
       })
     );

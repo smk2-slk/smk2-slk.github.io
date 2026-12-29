@@ -138,6 +138,7 @@ service cloud.firestore {
         'achievementsSectionKicker', 'achievementsSectionTitle', 'achievementsSectionSubtitle',
         'newsSectionKicker', 'newsSectionTitle', 'newsSectionSubtitle',
         'appsSectionKicker', 'appsSectionTitle', 'appsSectionSubtitle',
+        'publicationsSectionKicker', 'publicationsSectionTitle', 'publicationsSectionSubtitle',
         'announcementText', 'announcementEnabled', 'announcementLabel', 'announcementUrl', 'announcementLinkLabel',
         'orgchartPeriod', 'orgchartTitle', 'orgchartDescription', 'orgchartImageUrl', 'orgchartNote', 'orgchartMembers',
         'approvalPortal', 'auditPortal',
@@ -186,6 +187,9 @@ service cloud.firestore {
         && (!('appsSectionKicker' in data) || (data.appsSectionKicker is string && data.appsSectionKicker.size() <= 60))
         && (!('appsSectionTitle' in data) || (data.appsSectionTitle is string && data.appsSectionTitle.size() <= 100))
         && (!('appsSectionSubtitle' in data) || (data.appsSectionSubtitle is string && data.appsSectionSubtitle.size() <= 240))
+        && (!('publicationsSectionKicker' in data) || (data.publicationsSectionKicker is string && data.publicationsSectionKicker.size() <= 60))
+        && (!('publicationsSectionTitle' in data) || (data.publicationsSectionTitle is string && data.publicationsSectionTitle.size() <= 100))
+        && (!('publicationsSectionSubtitle' in data) || (data.publicationsSectionSubtitle is string && data.publicationsSectionSubtitle.size() <= 240))
         && data.announcementText is string && data.announcementText.size() <= 240
         && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
         && (!('announcementLabel' in data) || (data.announcementLabel is string && data.announcementLabel.size() <= 40))
@@ -260,6 +264,9 @@ service cloud.firestore {
         && (!changed.hasAny(['appsSectionKicker']) || (data.appsSectionKicker is string && data.appsSectionKicker.size() <= 60))
         && (!changed.hasAny(['appsSectionTitle']) || (data.appsSectionTitle is string && data.appsSectionTitle.size() <= 100))
         && (!changed.hasAny(['appsSectionSubtitle']) || (data.appsSectionSubtitle is string && data.appsSectionSubtitle.size() <= 240))
+        && (!changed.hasAny(['publicationsSectionKicker']) || (data.publicationsSectionKicker is string && data.publicationsSectionKicker.size() <= 60))
+        && (!changed.hasAny(['publicationsSectionTitle']) || (data.publicationsSectionTitle is string && data.publicationsSectionTitle.size() <= 100))
+        && (!changed.hasAny(['publicationsSectionSubtitle']) || (data.publicationsSectionSubtitle is string && data.publicationsSectionSubtitle.size() <= 240))
         && (!changed.hasAny(['contactAddress']) || (data.contactAddress is string && data.contactAddress.size() <= 240))
         && (!changed.hasAny(['footerNote']) || (data.footerNote is string && data.footerNote.size() <= 200));
     }
@@ -360,6 +367,23 @@ service cloud.firestore {
         && data.category is string && data.category.size() <= 60
         && data.description is string && data.description.size() <= 400
         && isSafeImageRef(data.imageUrl, 600)
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidSitePublication(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'url', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'url', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && isSafeWebUrl(data.url, 600)
         && data.order is number && data.order >= 0 && data.order <= 1000
         && data.active is bool
         && data.createdAt is timestamp
@@ -525,6 +549,32 @@ service cloud.firestore {
         && isAdmin();
 
       allow delete: if isValidId(achievementId) && isVerified() && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /sitePublications/{publicationId} — Research & Publications
+    // ------------------------------------------------------------------
+    match /sitePublications/{publicationId} {
+      allow get: if isValidId(publicationId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(publicationId)
+        && isVerified()
+        && isValidSitePublication(incoming())
+        && incoming().id == publicationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(publicationId)
+        && isVerified()
+        && isValidSitePublication(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(publicationId) && isVerified() && isAdmin();
     }
 
     // ------------------------------------------------------------------
