@@ -13,14 +13,11 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import approvalDeskImg from '../assets/images/portal_approval_desk_1798353745501.jpg';
-import auditControlImg from '../assets/images/portal_audit_inspection_1798353745117.jpg';
 import {
   ActivitySlide,
   AdminUserEntry,
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
-  DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_ORGCHART_MEMBERS,
   DEFAULT_SITE_CONFIG,
   isOwnerAdminEmail,
@@ -47,11 +44,6 @@ const SITE_APPS_COLLECTION = 'siteApps';
 const SITE_NEWS_COLLECTION = 'siteNews';
 const SITE_ACHIEVEMENTS_COLLECTION = 'siteAchievements';
 const ADMIN_USERS_COLLECTION = 'adminUsers';
-
-export const DEFAULT_APP_FALLBACK_MAP: Record<string, string> = {
-  'app-approval-portal': approvalDeskImg,
-  'app-audit': auditControlImg,
-};
 
 function clampString(value: unknown, maxLen: number, fallback = ''): string {
   const str = typeof value === 'string' ? value.trim() : fallback;
@@ -530,7 +522,6 @@ function mapActivityDoc(id: string, data: Record<string, unknown>): ActivitySlid
     createdAt: toDateOrNull(data.createdAt),
     updatedAt: toDateOrNull(data.updatedAt),
     updatedBy: clampString(data.updatedBy, 160, ''),
-    fallbackAsset: DEFAULT_ACTIVITY_FALLBACK_MAP[id],
   };
 }
 
@@ -638,7 +629,6 @@ export async function saveActivitySlide(
       active: Boolean(slide.active),
       updatedAt: new Date(),
       updatedBy,
-      fallbackAsset: DEFAULT_ACTIVITY_FALLBACK_MAP[cleanId],
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -688,7 +678,6 @@ export function buildDefaultAppsFromConfig(config: SiteConfig): SiteAppItem[] {
       openInNewTab: config.approvalPortal.openInNewTab,
       order: 1,
       active: config.approvalPortal.enabled,
-      fallbackAsset: approvalDeskImg,
     },
     {
       id: 'app-audit',
@@ -701,7 +690,6 @@ export function buildDefaultAppsFromConfig(config: SiteConfig): SiteAppItem[] {
       openInNewTab: config.auditPortal.openInNewTab,
       order: 2,
       active: config.auditPortal.enabled,
-      fallbackAsset: auditControlImg,
     },
   ];
 }
@@ -722,7 +710,6 @@ function mapAppDoc(id: string, data: Record<string, unknown>): SiteAppItem {
     createdAt: toDateOrNull(data.createdAt),
     updatedAt: toDateOrNull(data.updatedAt),
     updatedBy: clampString(data.updatedBy, 160, ''),
-    fallbackAsset: DEFAULT_APP_FALLBACK_MAP[id],
   };
 }
 
@@ -850,7 +837,6 @@ export async function saveSiteApp(
       active: Boolean(app.active),
       updatedAt: new Date(),
       updatedBy,
-      fallbackAsset: DEFAULT_APP_FALLBACK_MAP[cleanId],
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

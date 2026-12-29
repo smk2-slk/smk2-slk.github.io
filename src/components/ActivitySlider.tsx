@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from 'lucide-react';
-import { ActivitySlide, DEFAULT_ACTIVITY_FALLBACK_MAP } from '../types/site';
-import fallbackBriefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
+import { ActivitySlide } from '../types/site';
 import { ResolvedImage } from './ResolvedImage';
 
 interface ActivitySliderProps {
@@ -102,8 +101,6 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
   };
 
   const pad2 = (n: number) => String(n).padStart(2, '0');
-  const getFallback = (slide: ActivitySlide) =>
-    slide.fallbackAsset || DEFAULT_ACTIVITY_FALLBACK_MAP[slide.id] || fallbackBriefingImg;
 
   return (
     <section
@@ -189,10 +186,9 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
                     style={{ transform: `translateX(-${activeIndex * 100}%)` }}
                   >
                     {slides.map((slide) => (
-                      <div key={slide.id} className="w-full h-full shrink-0 relative bg-slate-100">
+                      <div key={slide.id} className="w-full h-full shrink-0 relative bg-slate-200">
                         <ResolvedImage
                           imageRef={slide.imageUrl}
-                          fallbackSrc={getFallback(slide)}
                           alt={slide.title}
                           className="w-full h-full object-cover"
                         />
@@ -298,10 +294,9 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
                       : 'border-slate-200 hover:border-slate-400 opacity-75 hover:opacity-100'
                   }`}
                 >
-                  <div className="aspect-[16/9] w-full bg-slate-100 overflow-hidden">
+                  <div className="aspect-[16/9] w-full bg-slate-200 overflow-hidden">
                     <ResolvedImage
                       imageRef={slide.imageUrl}
-                      fallbackSrc={getFallback(slide)}
                       alt={slide.title}
                       className="w-full h-full object-cover"
                     />
@@ -374,7 +369,6 @@ export const ActivitySlider: React.FC<ActivitySliderProps> = ({
             <div className="w-full max-h-[72vh] aspect-[16/9] bg-[#0B1426] rounded-xl overflow-hidden border border-white/10 flex items-center justify-center">
               <ResolvedImage
                 imageRef={currentSlide.imageUrl}
-                fallbackSrc={getFallback(currentSlide)}
                 alt={currentSlide.title}
                 className="w-full h-full object-contain bg-[#0B1426]"
               />

@@ -22,7 +22,6 @@ import {
   SiteNewsItem,
 } from '../types/site';
 import { safeExternalUrl } from '../utils/safeUrl';
-import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
 import { ResolvedImage } from './ResolvedImage';
 import { ActivitySlider } from './ActivitySlider';
 import { OrgchartDiagram } from './OrgchartDiagram';
@@ -288,32 +287,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Right Hero Media Column */}
               <div className="lg:col-span-6 flex">
-                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                <div className="relative w-full min-h-[280px] sm:min-h-[340px] lg:min-h-full aspect-[16/9] lg:aspect-auto rounded-xl overflow-hidden bg-slate-200 border border-slate-200">
                   <ResolvedImage
                     imageRef={config.heroImageUrl}
-                    fallbackSrc={heroPlantImg}
                     alt={config.heroCaption || config.companyName}
                     isLoading={isLoadingConfig}
                     className="w-full h-full lg:h-full object-cover"
-                    fallbackNode={
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#060C18] p-8 text-center">
-                        <div className="bg-white rounded-lg px-4 py-2.5">
-                          <img
-                            src="./assets/sks-mark.png"
-                            alt={config.companyName}
-                            className="h-9 w-auto object-contain select-none"
-                            draggable={false}
-                          />
-                        </div>
-                        <p className="font-display text-xl font-semibold text-white">
-                          {config.companyName}
-                        </p>
-                        <p className="text-sm text-slate-300">{config.facilityLabel}</p>
-                      </div>
-                    }
+                    fallbackNode={<div className="w-full h-full bg-slate-200" aria-hidden="true" />}
                   />
 
-                  {!isLoadingConfig && (
+                  {!isLoadingConfig && config.heroImageUrl.trim().length > 0 && (
                     <>
                       <div
                         className="absolute inset-0 bg-gradient-to-t from-[#0B1426]/80 via-[#0B1426]/15 to-transparent pointer-events-none"

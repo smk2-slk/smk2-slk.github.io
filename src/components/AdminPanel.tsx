@@ -25,14 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import heroPlantImg from '../assets/images/hero_power_plant_1798353745231.jpg';
-import briefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
 import {
   ActivitySlide,
   AdminUserEntry,
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_ACTIVITIES,
-  DEFAULT_ACTIVITY_FALLBACK_MAP,
   DEFAULT_ORGCHART_MEMBERS,
   MAX_ACTIVITY_SLIDES,
   MAX_SITE_ACHIEVEMENTS,
@@ -121,7 +118,6 @@ interface ImageSlotEditorProps {
   label: string;
   helperText: string;
   value: string;
-  fallbackSrc: string;
   mediaSlotId: string;
   onChange: (nextRef: string) => void;
   pushToast: AdminPanelProps['pushToast'];
@@ -131,7 +127,6 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
   label,
   helperText,
   value,
-  fallbackSrc,
   mediaSlotId,
   onChange,
   pushToast,
@@ -167,10 +162,9 @@ const ImageSlotEditor: React.FC<ImageSlotEditorProps> = ({
 
   return (
     <div className="flex flex-col bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
-      <div className="aspect-[16/9] w-full bg-[#0B1426] overflow-hidden relative">
+      <div className="aspect-[16/9] w-full bg-slate-200 overflow-hidden relative">
         <ResolvedImage
           imageRef={value}
-          fallbackSrc={fallbackSrc}
           alt={label}
           className="w-full h-full object-cover"
         />
@@ -2441,7 +2435,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   label="Foto Utama (Hero)"
                   helperText="Rekomendasi rasio 16:9 (landscape)."
                   value={draft.heroImageUrl}
-                  fallbackSrc={heroPlantImg}
                   mediaSlotId="hero-main"
                   onChange={(nextRef) => setDraft((prev) => ({ ...prev, heroImageUrl: nextRef }))}
                   pushToast={pushToast}
@@ -2584,14 +2577,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       key={slide.id}
                       className="px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-4"
                     >
-                      <div className="w-full sm:w-32 aspect-[16/9] rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                      <div className="w-full sm:w-32 aspect-[16/9] rounded-lg overflow-hidden bg-slate-200 border border-slate-200 shrink-0">
                         <ResolvedImage
                           imageRef={slide.imageUrl}
-                          fallbackSrc={
-                            slide.fallbackAsset ||
-                            DEFAULT_ACTIVITY_FALLBACK_MAP[slide.id] ||
-                            briefingImg
-                          }
                           alt={slide.title}
                           className="w-full h-full object-cover"
                         />
@@ -3215,13 +3203,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="p-6 space-y-5">
               {/* Preview & Upload */}
               <div>
-                <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#0B1426] border border-slate-200">
+                <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-slate-200 border border-slate-200">
                   <ResolvedImage
                     imageRef={actImageUrl}
-                    fallbackSrc={
-                      (editingActivityId && DEFAULT_ACTIVITY_FALLBACK_MAP[editingActivityId]) ||
-                      briefingImg
-                    }
                     alt={actTitle || 'Pratinjau foto kegiatan'}
                     className="w-full h-full object-cover"
                   />

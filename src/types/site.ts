@@ -1,8 +1,3 @@
-import briefingImg from '../assets/images/activity_safety_briefing_1798354597667.jpg';
-import inspectionImg from '../assets/images/activity_panel_inspection_1798354597808.jpg';
-import auditMeetingImg from '../assets/images/activity_audit_meeting_1798354596091.jpg';
-import emergencyDrillImg from '../assets/images/activity_emergency_drill_1798354596221.jpg';
-
 export interface PortalLinkConfig {
   title: string;
   description: string;
@@ -28,8 +23,6 @@ export interface ActivitySlide {
   createdAt?: Date | null;
   updatedAt?: Date | null;
   updatedBy?: string;
-  /** Bundled fallback image used when imageUrl is empty on default slides */
-  fallbackAsset?: string;
 }
 
 export interface SiteAppItem {
@@ -46,8 +39,6 @@ export interface SiteAppItem {
   createdAt?: Date | null;
   updatedAt?: Date | null;
   updatedBy?: string;
-  /** Bundled fallback image used when imageUrl is empty on default apps */
-  fallbackAsset?: string;
 }
 
 export interface SiteNewsItem {
@@ -201,7 +192,6 @@ export const DEFAULT_ACTIVITIES: ActivitySlide[] = [
     imageUrl: '',
     order: 1,
     active: true,
-    fallbackAsset: briefingImg,
   },
   {
     id: 'act-panel-inspection',
@@ -212,7 +202,6 @@ export const DEFAULT_ACTIVITIES: ActivitySlide[] = [
     imageUrl: '',
     order: 2,
     active: true,
-    fallbackAsset: inspectionImg,
   },
   {
     id: 'act-audit-meeting',
@@ -223,7 +212,6 @@ export const DEFAULT_ACTIVITIES: ActivitySlide[] = [
     imageUrl: '',
     order: 3,
     active: true,
-    fallbackAsset: auditMeetingImg,
   },
   {
     id: 'act-emergency-drill',
@@ -234,13 +222,8 @@ export const DEFAULT_ACTIVITIES: ActivitySlide[] = [
     imageUrl: '',
     order: 4,
     active: true,
-    fallbackAsset: emergencyDrillImg,
   },
 ];
-
-export const DEFAULT_ACTIVITY_FALLBACK_MAP: Record<string, string> = Object.fromEntries(
-  DEFAULT_ACTIVITIES.map((a) => [a.id, a.fallbackAsset || briefingImg])
-);
 
 export const DEFAULT_ACHIEVEMENTS: SiteAchievementItem[] = [
   {

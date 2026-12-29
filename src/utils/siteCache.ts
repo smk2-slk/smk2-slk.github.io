@@ -53,14 +53,11 @@ function reviveConfig(raw: unknown): SiteConfig | null {
 function serializeItemDates<T extends { createdAt?: Date | null; updatedAt?: Date | null }>(
   items: T[]
 ) {
-  return items.map((item) => {
-    const { fallbackAsset: _ignored, ...rest } = item as T & { fallbackAsset?: string };
-    return {
-      ...rest,
-      createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : null,
-      updatedAt: item.updatedAt instanceof Date ? item.updatedAt.toISOString() : null,
-    };
-  });
+  return items.map((item) => ({
+    ...item,
+    createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : null,
+    updatedAt: item.updatedAt instanceof Date ? item.updatedAt.toISOString() : null,
+  }));
 }
 
 function reviveItemDates<T extends { createdAt?: Date | null; updatedAt?: Date | null }>(

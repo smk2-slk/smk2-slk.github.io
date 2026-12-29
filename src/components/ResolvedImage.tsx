@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { fetchSiteMediaUrl, getCachedImageSrc } from '../services/mediaService';
 import { extractMediaId } from '../utils/safeUrl';
 
@@ -100,39 +101,52 @@ export const ResolvedImage: React.FC<ResolvedImageProps> = ({
     };
   }, [imageRef, fallbackSrc, isLoading]);
 
-  // Empty clean surface while config or custom image is still loading
+  // Clean neutral gray surface with spinner while config or Firestore media is still loading
   if (isLoading || fetching) {
-    return <div className="w-full h-full" aria-hidden="true" />;
-  }
-
-  if (failed || !resolvedSrc) {
-    if (fallbackNode) return <>{fallbackNode}</>;
     return (
       <div
-        className={`w-full h-full bg-gradient-to-br from-[#0B1426] via-[#172540] to-[#060C18] flex items-center justify-center p-6 text-center text-white/80 text-sm font-medium ${className}`}
+        className="w-full h-full bg-slate-200 flex flex-col items-center justify-center gap-2 text-slate-500 px-3 text-center"
+        aria-live="polite"
       >
-        {alt}
+        <Loader2 className="w-5 h-5 animate-spin text-slate-500 shrink-0" aria-hidden="true" />
+        <span className="text-xs font-medium leading-tight">Memuat gambar...</span>
       </div>
     );
   }
 
+  if (failed || !resolvedSrc) {
+    if (fallbackNode) return <>{fallbackNode}</>;
+    return <div className="w-full h-full bg-slate-200" aria-hidden="true" />;
+  }
+
   return (
-    <img
-      src={resolvedSrc}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onLoad={() => setImgLoaded(true)}
-      onError={() => {
-        if (resolvedSrc !== fallbackSrc && fallbackSrc) {
-          setResolvedSrc(fallbackSrc);
-          setImgLoaded(false);
-        } else {
-          setFailed(true);
-        }
-      }}
-      className={`${className} transition-opacity duration-200 ${
-        imgLoaded ? 'opacity-100' : 'opacity-0'
-      }`}
-    />
+    <div className="relative w-full h-full">
+      {!imgLoaded && (
+        <div
+          className="absolute inset-0 bg-slate-200 flex flex-col items-center justify-center gap-2 text-slate-500 px-3 text-center"
+          aria-live="polite"
+        >
+          <Loader2 className="w-5 h-5 animate-spin text-slate-500 shrink-0" aria-hidden="true" />
+          <span className="text-xs font-medium leading-tight">Memuat gambar...</span>
+        </div>
+      )}
+      <img
+        src={resolvedSrc}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onLoad={() => setImgLoaded(true)}
+        onError={() => {
+          if (resolvedSrc !== fallbackSrc && fallbackSrc) {
+            setResolvedSrc(fallbackSrc);
+            setImgLoaded(false);
+          } else {
+            setFailed(true);
+          }
+        }}
+        className={`${className} transition-opacity duration-200 ${
+          imgLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
   );
 };
