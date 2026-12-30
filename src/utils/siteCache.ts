@@ -1,6 +1,7 @@
 import {
   ActivitySlide,
   DEFAULT_ORGCHART_MEMBERS,
+  DEFAULT_PUBLICATIONS,
   DEFAULT_SITE_CONFIG,
   SiteAchievementItem,
   SiteAppItem,
@@ -89,7 +90,11 @@ export function loadPublicSnapshot(): PublicSiteSnapshot | null {
       activities: reviveItemDates<ActivitySlide>(parsed.activities),
       news: reviveItemDates<SiteNewsItem>(parsed.news),
       achievements: reviveItemDates<SiteAchievementItem>(parsed.achievements),
-      publications: reviveItemDates<SitePublicationItem>(parsed.publications),
+      publications: reviveItemDates<SitePublicationItem>(parsed.publications).map((pub) => {
+        if (typeof pub.year === 'string') return pub;
+        const match = DEFAULT_PUBLICATIONS.find((d) => d.id === pub.id);
+        return { ...pub, year: match?.year ?? '' };
+      }),
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
     };
   } catch {

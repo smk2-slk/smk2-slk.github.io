@@ -776,51 +776,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </p>
               </div>
             ) : (
-              <ol className="mt-8 border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white overflow-hidden">
-                {publications.map((pub, idx) => {
-                  const validUrl = safeExternalUrl(pub.url);
-                  return (
-                    <li
-                      key={pub.id}
-                      className="px-4 sm:px-6 py-4 flex items-start sm:items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
-                    >
-                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                        <span className="font-mono text-xs font-semibold text-[#C8102E] tabular-nums pt-0.5 shrink-0 w-6">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className="text-sm sm:text-[15px] font-medium text-[#0B1426] leading-snug">
-                          {pub.title}
-                          {pub.year && (
-                            <span className="ml-2 font-mono text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
-                              ({pub.year})
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      {validUrl ? (
-                        <a
-                          href={validUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#0B1426] hover:bg-[#0B1426] hover:text-white text-xs font-semibold text-[#0B1426] transition-colors whitespace-nowrap shrink-0"
+              <div className="mt-8 border border-slate-200 rounded-xl bg-white overflow-x-auto">
+                <table className="w-full min-w-[560px] border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#F5F7FA] border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <th scope="col" className="w-14 px-4 py-3 text-center">
+                        No
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Judul Paper
+                      </th>
+                      <th scope="col" className="w-24 px-4 py-3 text-center whitespace-nowrap">
+                        Tahun
+                      </th>
+                      <th scope="col" className="w-28 px-4 py-3 text-center whitespace-nowrap">
+                        Tautan
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {publications.map((pub, idx) => {
+                      const validUrl = safeExternalUrl(pub.url);
+                      return (
+                        <tr
+                          key={pub.id}
+                          className="hover:bg-slate-50/80 transition-colors align-middle"
                         >
-                          <span>Lihat</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          title="Tautan belum diatur oleh admin"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-100 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed whitespace-nowrap shrink-0"
-                        >
-                          <span>Lihat</span>
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+                          <td className="px-4 py-4 text-center font-mono text-xs font-semibold text-[#C8102E] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </td>
+                          <td className="px-4 py-4 text-sm sm:text-[15px] font-medium text-[#0B1426] leading-snug">
+                            {pub.title}
+                          </td>
+                          <td className="px-4 py-4 text-center font-mono text-xs sm:text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                            {pub.year?.trim() || '—'}
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            {validUrl ? (
+                              <a
+                                href={validUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#0B1426] hover:bg-[#0B1426] hover:text-white text-xs font-semibold text-[#0B1426] transition-colors whitespace-nowrap"
+                              >
+                                <span>Lihat</span>
+                                <ArrowUpRight className="w-3.5 h-3.5" />
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                title="Tautan belum diatur oleh admin"
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg border border-slate-100 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed whitespace-nowrap"
+                              >
+                                <span>Lihat</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </section>

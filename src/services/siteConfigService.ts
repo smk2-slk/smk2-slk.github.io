@@ -1441,11 +1441,17 @@ export async function seedDefaultAchievements(): Promise<SiteAchievementItem[]> 
 // Research & Publications (/sitePublications/{publicationId})
 // ------------------------------------------------------------------
 function mapPublicationDoc(id: string, data: Record<string, unknown>): SitePublicationItem {
+  const cleanId = clampString(data.id, 128, id) || id;
   const rawUrl = clampString(data.url, SITE_FIELD_LIMITS.portalUrl, '');
+  const defaultMatch = DEFAULT_PUBLICATIONS.find((p) => p.id === cleanId);
+  const year =
+    typeof data.year === 'string'
+      ? clampString(data.year, SITE_FIELD_LIMITS.publicationYear, '')
+      : defaultMatch?.year ?? '';
   return {
-    id: clampString(data.id, 128, id) || id,
+    id: cleanId,
     title: clampString(data.title, SITE_FIELD_LIMITS.publicationTitle, 'Publikasi') || 'Publikasi',
-    year: clampString(data.year, SITE_FIELD_LIMITS.publicationYear, ''),
+    year,
     url: rawUrl ? safeExternalUrl(rawUrl) || '' : '',
     order: typeof data.order === 'number' ? data.order : 0,
     active: data.active !== false,

@@ -2781,14 +2781,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="font-mono font-medium text-[#C8102E] tabular-nums">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
-                            {item.year && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-mono font-semibold text-[#0B1426] tabular-nums">
-                                  {item.year}
-                                </span>
-                              </>
-                            )}
+                            <span aria-hidden="true" className="sm:hidden">·</span>
+                            <span className="sm:hidden font-mono font-semibold text-[#0B1426] tabular-nums">
+                              {item.year?.trim() || '—'}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <span
                               className={
@@ -2817,6 +2813,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <p className="mt-1 text-sm font-semibold text-[#0B1426] leading-snug">
                             {item.title}
                           </p>
+                        </div>
+                        <div className="hidden sm:flex items-center justify-center w-20 shrink-0 px-2.5 py-1.5 rounded-lg bg-[#F5F7FA] border border-slate-200 font-mono text-xs font-semibold text-[#0B1426] tabular-nums">
+                          {item.year?.trim() || '—'}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                           <button
