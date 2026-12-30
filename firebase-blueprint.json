@@ -211,6 +211,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "year": { "type": "string", "maxLength": 16 },
         "url": { "type": "string", "maxLength": 600, "pattern": "^(|https?://[^\\s]+)$" },
         "order": { "type": "number" },
         "active": { "type": "boolean" },

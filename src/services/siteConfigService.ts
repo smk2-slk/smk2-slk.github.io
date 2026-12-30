@@ -1445,6 +1445,7 @@ function mapPublicationDoc(id: string, data: Record<string, unknown>): SitePubli
   return {
     id: clampString(data.id, 128, id) || id,
     title: clampString(data.title, SITE_FIELD_LIMITS.publicationTitle, 'Publikasi') || 'Publikasi',
+    year: clampString(data.year, SITE_FIELD_LIMITS.publicationYear, ''),
     url: rawUrl ? safeExternalUrl(rawUrl) || '' : '',
     order: typeof data.order === 'number' ? data.order : 0,
     active: data.active !== false,
@@ -1513,6 +1514,7 @@ export async function saveSitePublication(
   const cleanId = item.id.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 128);
   const updatedBy = (user.email || user.displayName || 'Admin').slice(0, 160);
   const order = Number.isFinite(item.order) ? Math.min(1000, Math.max(0, Math.round(item.order))) : 0;
+  const cleanYear = clampString(item.year, SITE_FIELD_LIMITS.publicationYear, '');
   const cleanUrl = item.url.trim().slice(0, SITE_FIELD_LIMITS.portalUrl);
   const path = `${SITE_PUBLICATIONS_COLLECTION}/${cleanId}`;
 
@@ -1524,6 +1526,7 @@ export async function saveSitePublication(
       await updateDoc(docRef, {
         id: cleanId,
         title: cleanTitle,
+        year: cleanYear,
         url: cleanUrl,
         order,
         active: Boolean(item.active),
@@ -1540,6 +1543,7 @@ export async function saveSitePublication(
       await setDoc(docRef, {
         id: cleanId,
         title: cleanTitle,
+        year: cleanYear,
         url: cleanUrl,
         order,
         active: Boolean(item.active),
@@ -1552,6 +1556,7 @@ export async function saveSitePublication(
     return {
       id: cleanId,
       title: cleanTitle,
+      year: cleanYear,
       url: cleanUrl,
       order,
       active: Boolean(item.active),
@@ -1578,6 +1583,7 @@ export async function seedDefaultPublications(): Promise<SitePublicationItem[]> 
     const res = await saveSitePublication({
       id: item.id,
       title: item.title,
+      year: item.year,
       url: item.url,
       order: item.order,
       active: item.active,

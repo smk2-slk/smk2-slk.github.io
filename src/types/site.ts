@@ -75,6 +75,7 @@ export interface SiteAchievementItem {
 export interface SitePublicationItem {
   id: string;
   title: string;
+  year: string;
   url: string;
   order: number;
   active: boolean;
@@ -287,6 +288,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-ichveps-2023',
     title:
       'Island Stability Improvement Through Defense Scheme and Generation Control Parameters Optimization: Case Study in Central Kalimantan System',
+    year: '2023',
     url: '',
     order: 1,
     active: true,
@@ -295,6 +297,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-fast-cut-back-2024',
     title:
       'Study and Implementation of Fast Cut Back for Increasing Success Rate of House Load Operation Mode on Thermal Power Plant: Case Study in SLK Coal Fired Steam Power Plant in Central Kalimantan',
+    year: '2024',
     url: '',
     order: 2,
     active: true,
@@ -303,6 +306,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-elsevier-lca-2025',
     title:
       'Environmental impact assessment of a remote coal-fired power plant in Central Kalimantan: A life cycle assessment approach and mitigation strategies',
+    year: '2025',
     url: '',
     order: 3,
     active: true,
@@ -311,6 +315,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-ketapang-pss-2025',
     title:
       'Enhancing Stability of Kalimantan Interconnection After Ketapang Subsystem Integration Using PSS Optimization',
+    year: '2025',
     url: '',
     order: 4,
     active: true,
@@ -319,6 +324,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-bfp-scoop-tube-2025',
     title:
       'Predictive Modelling of Boiler Feed Pump Scoop Tube Opening Using ANN: a Comparative Study of LSTM, MLP, and NARX',
+    year: '2025',
     url: '',
     order: 5,
     active: true,
@@ -327,6 +333,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-steam-turbine-oil-2026',
     title:
       'Excessive Oil Moisture In Steam Turbine: Gland Steam Seal Failure And Its Resolution To Prevent Unscheduled Outage',
+    year: '2026',
     url: '',
     order: 6,
     active: true,
@@ -335,6 +342,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-cfb-boiler-thermal-2026',
     title:
       'Process Intensified Multivariate Evaluation of Long-term Thermal Efficiency and Operational Dynamics in Circulating Fluidized Bed Boilers',
+    year: '2026',
     url: '',
     order: 7,
     active: true,
@@ -343,6 +351,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-4e-steam-turbine-2026',
     title:
       'A comprehensive 4E - based evaluation of a 100 MW subcritical steam turbine: A multi-load operational assessment',
+    year: '2026',
     url: '',
     order: 8,
     active: true,
@@ -351,6 +360,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-rem-ml-boiler-2026',
     title:
       'Machine Learning-Based Modeling of Boiler Efficiency: Impact Analysis of Operational Variables Using Random Forest, XGBoost, and ANN',
+    year: '2026',
     url: '',
     order: 9,
     active: true,
@@ -359,6 +369,7 @@ export const DEFAULT_PUBLICATIONS: SitePublicationItem[] = [
     id: 'pub-jii-coal-quality-2026',
     title:
       'Statistical Evaluation and Correlation Analysis of Monthly Coal Quality: Case Study in a Coal-Fired Power Plant (IPP-Kalteng-1)',
+    year: '2026',
     url: '',
     order: 10,
     active: true,
@@ -479,6 +490,7 @@ export const SITE_FIELD_LIMITS = {
   publicationsSectionTitle: 100,
   publicationsSectionSubtitle: 240,
   publicationTitle: 300,
+  publicationYear: 16,
   activityTitle: 120,
   activityDateLabel: 60,
   activityDescription: 320,

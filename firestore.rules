@@ -379,10 +379,11 @@ service cloud.firestore {
           'id', 'title', 'url', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
         ])
         && data.keys().hasOnly([
-          'id', 'title', 'url', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
+          'id', 'title', 'year', 'url', 'order', 'active', 'createdAt', 'updatedAt', 'updatedBy'
         ])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && (!('year' in data) || (data.year is string && data.year.size() <= 16))
         && isSafeWebUrl(data.url, 600)
         && data.order is number && data.order >= 0 && data.order <= 1000
         && data.active is bool

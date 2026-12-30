@@ -367,6 +367,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pubFormOpen, setPubFormOpen] = useState(false);
   const [editingPubId, setEditingPubId] = useState<string | null>(null);
   const [pubTitle, setPubTitle] = useState('');
+  const [pubYear, setPubYear] = useState('');
   const [pubUrl, setPubUrl] = useState('');
   const [pubOrder, setPubOrder] = useState(1);
   const [pubActive, setPubActive] = useState(true);
@@ -1587,6 +1588,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       adminPublications.length > 0 ? Math.max(...adminPublications.map((p) => p.order)) + 1 : 1;
     setEditingPubId(null);
     setPubTitle('');
+    setPubYear('');
     setPubUrl('');
     setPubOrder(nextOrder);
     setPubActive(true);
@@ -1597,6 +1599,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const openEditPublicationForm = (item: SitePublicationItem) => {
     setEditingPubId(item.id);
     setPubTitle(item.title);
+    setPubYear(item.year || '');
     setPubUrl(item.url);
     setPubOrder(item.order);
     setPubActive(item.active);
@@ -1627,6 +1630,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const saved = await saveSitePublication({
         id,
         title: pubTitle,
+        year: pubYear,
         url: pubUrl,
         order: pubOrder,
         active: pubActive,
@@ -2777,6 +2781,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="font-mono font-medium text-[#C8102E] tabular-nums">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
+                            {item.year && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono font-semibold text-[#0B1426] tabular-nums">
+                                  {item.year}
+                                </span>
+                              </>
+                            )}
                             <span aria-hidden="true">·</span>
                             <span
                               className={
@@ -4810,6 +4822,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div>
                   <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
+                    Tahun Publikasi
+                  </label>
+                  <input
+                    type="text"
+                    value={pubYear}
+                    maxLength={SITE_FIELD_LIMITS.publicationYear}
+                    onChange={(e) => setPubYear(e.target.value)}
+                    placeholder="Contoh: 2026"
+                    className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1426] mb-1.5">
                     Urutan Tampil
                   </label>
                   <input
@@ -4821,7 +4846,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="w-full h-10 px-3.5 text-sm font-mono border border-slate-300 rounded-lg focus:border-[#0B1426]"
                   />
                 </div>
-                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer pt-5">
+                <label className="sm:col-span-2 flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={pubActive}

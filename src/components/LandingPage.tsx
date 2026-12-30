@@ -790,6 +790,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         </span>
                         <span className="text-sm sm:text-[15px] font-medium text-[#0B1426] leading-snug">
                           {pub.title}
+                          {pub.year && (
+                            <span className="ml-2 font-mono text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+                              ({pub.year})
+                            </span>
+                          )}
                         </span>
                       </div>
                       {validUrl ? (
